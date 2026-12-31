@@ -167,6 +167,20 @@ window.__ModuleLoader__.load({
       unitS: '秒',
       footerNote: '只读监控 · 数据来自 portalx L1 调度观测',
       noQueueData: '暂未取得队列缓存，请稍后刷新',
+      sidebarTitle: 'L1 共享池',
+      sidebarUpdated: '更新于 {time}',
+      sidebarFree: '节点剩余',
+      sidebarSpecs: '可调度规格',
+      sidebarSpecLabel: '{n} 卡',
+      sidebarQuotaTitle: '我的配额组',
+      sidebarGpuLabel: 'GPU 申请 / 并发额度',
+      sidebarRunning: '运行中',
+      sidebarPending: '排队中',
+      sidebarOpen: '打开完整面板',
+      sidebarOpenHint: '打开 L1 调度观测完整面板',
+      sidebarNoQuota: '当前账号没有可见的配额组资源',
+      sidebarLogin: '登录失效，点开查看',
+      sidebarError: '读取失败，点开查看',
     }
 
     const en = {
@@ -315,6 +329,20 @@ window.__ModuleLoader__.load({
       unitS: 's',
       footerNote: 'Read-only monitor · data from portalx L1 scheduling',
       noQueueData: 'Queue cache is not available yet; refresh later',
+      sidebarTitle: 'L1 pool',
+      sidebarUpdated: 'Updated {time}',
+      sidebarFree: 'Node free',
+      sidebarSpecs: 'Schedulable specs',
+      sidebarSpecLabel: '{n} GPU',
+      sidebarQuotaTitle: 'My quota groups',
+      sidebarGpuLabel: 'GPU request / parallel quota',
+      sidebarRunning: 'Running',
+      sidebarPending: 'Pending',
+      sidebarOpen: 'Open full panel',
+      sidebarOpenHint: 'Open the full L1 scheduling panel',
+      sidebarNoQuota: 'No visible quota group for this account',
+      sidebarLogin: 'Login expired — open to sign in',
+      sidebarError: 'Read failed — open to retry',
     }
 
     // ── formatting helpers ──────────────────────────────────────────────────
@@ -346,6 +374,13 @@ window.__ModuleLoader__.load({
       const date = new Date(iso)
       if (Number.isNaN(date.getTime())) return '—'
       return `${pad2(date.getMonth() + 1)}/${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+    }
+
+    function fmtClock(value) {
+      if (value === null || value === undefined) return '—'
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return '—'
+      return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`
     }
 
     function shortNodeName(id) {
@@ -524,6 +559,42 @@ window.__ModuleLoader__.load({
 .l1m-msg-cell{max-width:340px;white-space:normal;overflow-wrap:anywhere;font-size:11px;color:var(--dsw-alias-label-secondary)}
 .l1m-foot{margin-top:14px;color:var(--dsw-alias-label-secondary);font-size:10.5px;opacity:.85;text-align:center}
 @media (max-width:640px){.l1m-scroll{padding:12px 12px 24px}.l1m-head h1{font-size:18px}.l1m-metric .v{font-size:20px}}
+`
+
+    const SIDEBAR_CSS = `
+.l1s{display:flex;flex-direction:column;gap:6px;min-width:0;padding:8px 10px 10px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);font-size:11.5px}
+.l1s-head{display:flex;align-items:center;gap:6px;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.l1s-head:focus-visible,.l1s-more:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.l1s-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}
+.l1s-dot.warn{background:var(--dsw-alias-state-warn-primary)}
+.l1s-dot.err{background:var(--dsw-alias-state-error-primary)}
+.l1s-dot.idle{background:var(--dsw-alias-state-idle-primary)}
+.l1s-title{font-size:11.5px;font-weight:600;white-space:nowrap}
+.l1s-stamp{margin-left:auto;font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap;font-variant-numeric:tabular-nums}
+.l1s-free{display:flex;align-items:baseline;gap:5px;padding:5px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-1)}
+.l1s-free .k{font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.l1s-free .v{font-size:19px;line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums;color:var(--dsw-alias-state-success-primary)}
+.l1s-free .u{font-size:10px;color:var(--dsw-alias-label-secondary)}
+.l1s-specs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.l1s-spec{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:4px 2px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base)}
+.l1s-spec .k{font-size:9px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.l1s-spec .v{font-size:13px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums}
+.l1s-spec.zero .v{color:var(--dsw-alias-label-secondary)}
+.l1s-section{display:flex;flex-direction:column;gap:4px;min-width:0}
+.l1s-section-title{font-size:10px;color:var(--dsw-alias-label-secondary)}
+.l1s-quota-list{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow:auto}
+.l1s-quota{display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base)}
+.l1s-quota-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-width:0}
+.l1s-quota-name{min-width:0;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l1s-quota-gpu{flex:0 0 auto;font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary);white-space:nowrap}
+.l1s-quota-proj{font-size:9.5px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l1s-track{height:3px;border-radius:2px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
+.l1s-track i{display:block;height:100%;border-radius:2px;background:var(--dsw-alias-brand-primary)}
+.l1s-quota-line{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
+.l1s-quota-line b{color:var(--dsw-alias-label-primary);font-weight:600}
+.l1s-empty{padding:2px 0;font-size:10.5px;color:var(--dsw-alias-label-secondary)}
+.l1s-more{align-self:flex-start;padding:0;border:0;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;font-size:10.5px;cursor:pointer}
+.l1s-more:hover{text-decoration:underline}
 `
 
     // ── small presentational helpers ────────────────────────────────────────
@@ -1477,11 +1548,92 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'l1m-foot' }, t('footerNote')))))
     }
 
+    function SidebarStatusCard({ t, onOpen }) {
+      const { snapshot, loading, transportError } = useSnapshot()
+      const summary = snapshot?.summary || {}
+      const specs = Array.isArray(summary.specs) && summary.specs.length > 0
+        ? summary.specs
+        : [1, 2, 4, 8].map((size) => ({ size, count: null }))
+      const quotaGroups = Array.isArray(snapshot?.quotaGroups) ? snapshot.quotaGroups : []
+      const auth = snapshot?.auth || null
+      const needLogin = auth?.needLogin === true
+      const failed = snapshot !== null && snapshot.ok === false
+      const stale = snapshot?.ok === true && (snapshot.stale === true || (snapshot.warnings || []).length > 0)
+      const dot = failed
+        ? (needLogin ? 'warn' : 'err')
+        : snapshot === null
+          ? (loading ? 'idle' : 'err')
+          : (stale || transportError !== null ? 'warn' : 'ok')
+      const updatedAt = snapshot?.meta?.nodesGeneratedAt || snapshot?.fetchedAt
+      const updated = fmtClock(updatedAt)
+      const note = failed ? (needLogin ? t('sidebarLogin') : t('sidebarError')) : transportError !== null ? t('sidebarError') : stale ? t('partial') : t('sidebarTitle')
+      const open = () => { if (typeof onOpen === 'function') onOpen() }
+
+      return h('div', { className: 'l1s', role: 'group', 'aria-label': t('sidebarTitle') },
+        h('style', null, SIDEBAR_CSS),
+        h('button', { type: 'button', className: 'l1s-head', onClick: open, title: t('sidebarOpenHint') },
+          h('span', { className: `l1s-dot ${dot}`, title: note, 'aria-hidden': 'true' }),
+          h('span', { className: 'l1s-title' }, t('sidebarTitle')),
+          h('span', { className: 'l1s-stamp' }, snapshot?.ok ? t('sidebarUpdated', { time: updated }) : '')),
+        snapshot === null && loading
+          ? h('div', { className: 'l1s-empty' }, t('loading'))
+          : failed || (snapshot === null && transportError !== null)
+            ? h('div', { className: 'l1s-empty' }, needLogin ? t('sidebarLogin') : (snapshot?.error || transportError || t('sidebarError')))
+            : h(React.Fragment, null,
+              h('div', { className: 'l1s-free', title: t('sidebarFree') },
+                h('span', { className: 'k' }, t('sidebarFree')),
+                h('span', { className: 'v' }, fmtInt(summary.freeGpu)),
+                h('span', { className: 'u' }, t('unitCard'))),
+              h('div', { className: 'l1s-specs' },
+                specs.map((spec) => h('div', {
+                  key: spec.size,
+                  className: `l1s-spec${spec.count === 0 || spec.count === null || spec.count === undefined ? ' zero' : ''}`,
+                  title: `${t('sidebarSpecs')} · ${t('specLabel', { n: spec.size })}`,
+                },
+                h('span', { className: 'k' }, t('sidebarSpecLabel', { n: spec.size })),
+                h('span', { className: 'v' }, spec.count === null || spec.count === undefined ? '—' : fmtInt(spec.count))))),
+              h('div', { className: 'l1s-section' },
+                h('div', { className: 'l1s-section-title' }, t('sidebarQuotaTitle')),
+                quotaGroups.length === 0
+                  ? h('div', { className: 'l1s-empty' }, t('sidebarNoQuota'))
+                  : h('div', { className: 'l1s-quota-list' },
+                    quotaGroups.map((group, index) => {
+                      const ratio = pct(group.gpuRequest, group.parallelQuota)
+                      return h('div', {
+                        key: group.id || index,
+                        className: 'l1s-quota',
+                        title: `${group.name || group.id || ''}${group.project ? ` · ${group.project}` : ''} · ${t('sidebarGpuLabel')} ${fmtInt(group.gpuRequest)} / ${fmtInt(group.parallelQuota)}`,
+                      },
+                      h('div', { className: 'l1s-quota-head' },
+                        h('span', { className: 'l1s-quota-name' }, group.name || group.id || '—'),
+                        h('span', { className: 'l1s-quota-gpu' }, `${fmtInt(group.gpuRequest)} / ${fmtInt(group.parallelQuota)}`)),
+                      h('div', { className: 'l1s-quota-proj' }, group.project || '—'),
+                      h('div', {
+                        className: 'l1s-track',
+                        role: 'progressbar',
+                        'aria-label': `${group.name || group.id || ''} ${t('sidebarGpuLabel')}`,
+                        'aria-valuemin': 0,
+                        'aria-valuemax': 100,
+                        'aria-valuenow': Math.round(ratio),
+                      }, h('i', { style: { width: `${ratio}%` } })),
+                      h('div', { className: 'l1s-quota-line' },
+                        h('span', null, `${t('sidebarRunning')} `, h('b', null, fmtInt(group.running))),
+                        h('span', null, `${t('sidebarPending')} `, h('b', null, fmtInt(group.pending)))))
+                    })))),
+        typeof onOpen === 'function'
+          ? h('button', { type: 'button', className: 'l1s-more', onClick: open, title: t('sidebarOpenHint') }, t('sidebarOpen'))
+          : null)
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'l1-monitor: dictionaries')
         const t = ctx.locale.bind(NS)
+        const openPanel = () => {
+          const layout = ctx.get('layout')
+          if (layout !== undefined && typeof layout.selectPanel === 'function') layout.selectPanel(PANEL_ID)
+        }
         ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
           id: PANEL_ID,
@@ -1493,6 +1645,15 @@ window.__ModuleLoader__.load({
           key: PANEL_ID,
           locale: NS,
         }, () => h(MainPanel, { t }))), 'l1-monitor: main panel')
+        ctx.effect(() => ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+          name: 'sidebar.footer.action',
+          id: PANEL_ID,
+          order: 25,
+          locale: NS,
+          label: () => t('sidebarTitle'),
+        }, (owner) => owner?.wide === false
+          ? null
+          : h(SidebarStatusCard, { t, onOpen: openPanel }))), 'l1-monitor: sidebar status card')
       },
     }
   },
