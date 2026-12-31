@@ -175,6 +175,15 @@ window.__ModuleLoader__.load({
       unitS: '秒',
       footerNote: '只读监控 · 数据来自 portalx L1 调度观测',
       noQueueData: '暂未取得队列缓存，请稍后刷新',
+      chartTitle: '历史趋势',
+      chartHint: '后台每分钟采集 · 节点剩余与可调度规格',
+      chart12h: '12 小时',
+      chart24h: '24 小时',
+      chart48h: '48 小时',
+      chart7d: '一周',
+      chartLoading: '正在读取历史记录…',
+      chartEmpty: '暂无足够的历史记录（后台每分钟采集一次）',
+      chartError: '历史记录读取失败：{error}',
       sidebarTitle: 'L1 调度观测',
       sidebarUpdated: '更新于 {time}',
       settingsTitle: 'L1 调度观测 · 设置',
@@ -356,6 +365,15 @@ window.__ModuleLoader__.load({
       unitS: 's',
       footerNote: 'Read-only monitor · data from portalx L1 scheduling',
       noQueueData: 'Queue cache is not available yet; refresh later',
+      chartTitle: 'History',
+      chartHint: 'Collected every minute in the background · free GPUs and schedulable specs',
+      chart12h: '12 hours',
+      chart24h: '24 hours',
+      chart48h: '48 hours',
+      chart7d: '1 week',
+      chartLoading: 'Loading history…',
+      chartEmpty: 'Not enough history yet (the background collector samples once a minute)',
+      chartError: 'Failed to load history: {error}',
       sidebarTitle: 'L1 Scheduling',
       sidebarUpdated: 'Updated {time}',
       settingsTitle: 'L1 Scheduling · Settings',
@@ -605,6 +623,25 @@ window.__ModuleLoader__.load({
 .l1m-msg-cell{max-width:340px;white-space:normal;overflow-wrap:anywhere;font-size:11px;color:var(--dsw-alias-label-secondary)}
 .l1m-foot{margin-top:14px;color:var(--dsw-alias-label-secondary);font-size:10.5px;opacity:.85;text-align:center}
 @media (max-width:640px){.l1m-scroll{padding:12px 12px 24px}.l1m-head h1{font-size:18px}.l1m-metric .v{font-size:20px}}
+.l1m-chart-card{margin-bottom:12px}
+.l1m-chart-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.l1m-chart-head h2{margin:0 0 2px}
+.l1m-chart-hint{font-size:11px;color:var(--dsw-alias-label-secondary)}
+.l1m-chart-windows{display:inline-flex;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;overflow:hidden}
+.l1m-chart-window{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;padding:4px 10px;cursor:pointer}
+.l1m-chart-window:hover{color:var(--dsw-alias-label-primary)}
+.l1m-chart-window.on{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
+.l1m-chart-window:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.l1m-chart-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--dsw-alias-label-secondary);margin-bottom:4px}
+.l1m-chart-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.l1m-chart-legend i{display:inline-block;width:14px;height:2px;border-radius:1px}
+.l1m-chart-box{position:relative;min-height:220px}
+.l1m-chart-box svg{display:block;width:100%;height:auto;overflow:visible}
+.l1m-chart-axis{fill:var(--dsw-alias-label-secondary);font-size:10px;font-family:inherit}
+.l1m-chart-grid{stroke:var(--dsw-alias-border-l1);stroke-width:1}
+.l1m-chart-guide{stroke:var(--dsw-alias-border-l2);stroke-width:1;stroke-dasharray:3 3}
+.l1m-chart-tip{position:absolute;top:4px;transform:translateX(-50%);z-index:5;pointer-events:none;min-width:150px;max-width:260px;padding:6px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:11px;line-height:1.5;white-space:nowrap}
+.l1m-chart-empty{display:flex;align-items:center;justify-content:center;min-height:180px;padding:10px;color:var(--dsw-alias-label-secondary);font-size:12px;text-align:center}
 `
 
     const SIDEBAR_CSS = `
@@ -1097,6 +1134,205 @@ window.__ModuleLoader__.load({
             }))))
     }
 
+    const CHART_WIDTH = 820
+    const CHART_HEIGHT = 250
+    const CHART_PAD = { left: 46, right: 46, top: 14, bottom: 28 }
+
+    function niceMax(value) {
+      if (!Number.isFinite(value) || value <= 0) return 1
+      return Math.max(1, Math.ceil(value * 1.15))
+    }
+
+    function chartAxisTime(ms, windowKey) {
+      const date = new Date(ms)
+      if (Number.isNaN(date.getTime())) return '—'
+      const hm = `${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+      return windowKey === '7d' ? `${pad2(date.getMonth() + 1)}/${pad2(date.getDate())} ${hm}` : hm
+    }
+
+    function HistoryChart({ snapshot, t }) {
+      const [windowKey, setWindowKey] = useState('24h')
+      const [state, setState] = useState({ data: null, loading: true, error: null })
+      const [hover, setHover] = useState(null)
+      const boxRef = useRef(null)
+      const tick = snapshot?.fetchedAt || snapshot?.collector?.at || 0
+
+      useEffect(() => { setHover(null) }, [windowKey])
+
+      useEffect(() => {
+        let cancelled = false
+        const ctrl = new AbortController()
+        setState((previous) => ({ data: previous.data, loading: true, error: null }))
+        fetch(`${ROUTE}/history?window=${windowKey}`, { signal: ctrl.signal, cache: 'no-store', headers: { accept: 'application/json' } })
+          .then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            return response.json()
+          })
+          .then((data) => {
+            if (cancelled) return
+            setState({ data: data?.ok ? data : null, loading: false, error: data?.ok ? null : (data?.error || 'error') })
+          })
+          .catch((error) => {
+            if (error?.name === 'AbortError' || cancelled) return
+            setState((previous) => ({ ...previous, loading: false, error: String(error?.message || error) }))
+          })
+        return () => {
+          cancelled = true
+          ctrl.abort()
+        }
+      }, [windowKey, tick])
+
+      const points = Array.isArray(state.data?.points) ? state.data.points : []
+      const hasData = points.length >= 2
+      const minT = hasData ? points[0].t : 0
+      const maxT = hasData ? points[points.length - 1].t : 1
+      const rangeT = Math.max(1, maxT - minT)
+      const plotW = CHART_WIDTH - CHART_PAD.left - CHART_PAD.right
+      const plotH = CHART_HEIGHT - CHART_PAD.top - CHART_PAD.bottom
+      const xOf = (time) => CHART_PAD.left + ((time - minT) / rangeT) * plotW
+      const freeValues = points.map((point) => (Number.isFinite(Number(point.free)) ? Number(point.free) : null))
+      const specValues = (size) => points.map((point) => {
+        const raw = point.specs?.[String(size)] ?? point.specs?.[size]
+        return Number.isFinite(Number(raw)) ? Number(raw) : null
+      })
+      const maxFree = niceMax(Math.max(0, ...freeValues.filter((value) => value !== null)))
+      const specSeriesValues = [1, 2, 4, 8].map(specValues)
+      const maxSpec = niceMax(Math.max(0, ...specSeriesValues.flat().filter((value) => value !== null)))
+      const yFree = (value) => CHART_PAD.top + plotH - (value / maxFree) * plotH
+      const ySpec = (value) => CHART_PAD.top + plotH - (value / maxSpec) * plotH
+      const pathFor = (values, yOf) => {
+        const parts = []
+        values.forEach((value, index) => {
+          if (value === null) return
+          const x = xOf(points[index].t)
+          const y = yOf(value)
+          parts.push(`${parts.length === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`)
+        })
+        return parts.join(' ')
+      }
+      const seriesDefs = [
+        { key: 'free', label: t('sidebarFree'), color: 'var(--dsw-alias-state-success-primary)', values: freeValues, y: yFree, width: 1.9 },
+        { key: 's1', label: t('sidebarSpecLabel', { n: 1 }), color: 'var(--dsw-alias-brand-primary)', values: specSeriesValues[0], y: ySpec },
+        { key: 's2', label: t('sidebarSpecLabel', { n: 2 }), color: 'var(--dsw-alias-state-warn-primary)', values: specSeriesValues[1], y: ySpec },
+        { key: 's4', label: t('sidebarSpecLabel', { n: 4 }), color: 'var(--dsw-alias-state-error-primary)', values: specSeriesValues[2], y: ySpec },
+        { key: 's8', label: t('sidebarSpecLabel', { n: 8 }), color: 'var(--dsw-alias-label-secondary)', values: specSeriesValues[3], y: ySpec },
+      ]
+      const yTicks = [0, 0.5, 1]
+      const xTicks = hasData ? [0, 0.25, 0.5, 0.75, 1].map((fraction) => minT + rangeT * fraction) : []
+      const hoverPoint = hover !== null && hasData && points[hover] ? points[hover] : null
+
+      const onMove = (event) => {
+        if (!hasData || boxRef.current === null) return
+        const rect = boxRef.current.getBoundingClientRect()
+        if (rect.width <= 0) return
+        const viewX = ((event.clientX - rect.left) / rect.width) * CHART_WIDTH
+        const ratio = Math.min(1, Math.max(0, (viewX - CHART_PAD.left) / plotW))
+        setHover(Math.round(ratio * (points.length - 1)))
+      }
+
+      let body
+      if (state.loading && state.data === null) {
+        body = h('div', { className: 'l1m-chart-empty' }, t('chartLoading'))
+      } else if (state.error !== null && state.data === null) {
+        body = h('div', { className: 'l1m-chart-empty' }, t('chartError', { error: state.error }))
+      } else if (!hasData) {
+        body = h('div', { className: 'l1m-chart-empty' }, t('chartEmpty'))
+      } else {
+        body = h('div', { className: 'l1m-chart-box', ref: boxRef },
+          h('svg', {
+            viewBox: `0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`,
+            role: 'img',
+            'aria-label': t('chartTitle'),
+            onMouseMove: onMove,
+            onMouseLeave: () => setHover(null),
+          },
+          yTicks.map((fraction) => {
+            const y = CHART_PAD.top + plotH - plotH * fraction
+            return h('g', { key: `tick-${fraction}` },
+              h('line', { className: 'l1m-chart-grid', x1: CHART_PAD.left, x2: CHART_PAD.left + plotW, y1: y, y2: y }),
+              h('text', { className: 'l1m-chart-axis', x: CHART_PAD.left - 6, y: y + 3, textAnchor: 'end' }, fmtInt(maxFree * fraction)),
+              h('text', { className: 'l1m-chart-axis', x: CHART_PAD.left + plotW + 6, y: y + 3, textAnchor: 'start' }, fmtInt(maxSpec * fraction)))
+          }),
+          xTicks.map((time, index) => h('text', {
+            key: `xtick-${index}`,
+            className: 'l1m-chart-axis',
+            x: xOf(time),
+            y: CHART_HEIGHT - 8,
+            textAnchor: index === 0 ? 'start' : index === xTicks.length - 1 ? 'end' : 'middle',
+          }, chartAxisTime(time, windowKey))),
+          seriesDefs.map((series) => h('path', {
+            key: series.key,
+            d: pathFor(series.values, series.y),
+            fill: 'none',
+            stroke: series.color,
+            strokeWidth: series.width || 1.5,
+            strokeLinejoin: 'round',
+            strokeLinecap: 'round',
+          })),
+          hoverPoint !== null
+            ? h('g', null,
+              h('line', {
+                className: 'l1m-chart-guide',
+                x1: xOf(hoverPoint.t),
+                x2: xOf(hoverPoint.t),
+                y1: CHART_PAD.top,
+                y2: CHART_PAD.top + plotH,
+              }),
+              seriesDefs.map((series) => {
+                const value = series.values[hover]
+                if (value === null || value === undefined) return null
+                return h('circle', {
+                  key: `dot-${series.key}`,
+                  cx: xOf(hoverPoint.t),
+                  cy: series.y(value),
+                  r: 3,
+                  fill: series.color,
+                  stroke: 'var(--dsw-alias-bg-base)',
+                  strokeWidth: 1,
+                })
+              }))
+            : null
+        ),
+        hoverPoint !== null
+          ? h('div', {
+            className: 'l1m-chart-tip',
+            style: { left: `${Math.min(88, Math.max(12, (xOf(hoverPoint.t) / CHART_WIDTH) * 100))}%` },
+          },
+          h('div', { className: 'l1m-mono' }, fmtDate(new Date(hoverPoint.t).toISOString())),
+          h('div', null, `${t('sidebarFree')} ${fmtInt(hoverPoint.free)} ${t('unitCard')}`),
+          h('div', null,
+            [1, 2, 4, 8].map((size) => {
+              const raw = hoverPoint.specs?.[String(size)] ?? hoverPoint.specs?.[size]
+              return `${t('sidebarSpecLabel', { n: size })} ${raw === null || raw === undefined ? '—' : fmtInt(raw)}`
+            }).join(' · ')))
+          : null)
+      }
+
+      return h('section', { className: 'l1m-card l1m-chart-card' },
+        h('div', { className: 'l1m-chart-head' },
+          h('div', null,
+            h('h2', null, t('chartTitle')),
+            h('div', { className: 'l1m-chart-hint' }, t('chartHint'))),
+          h('div', { className: 'l1m-chart-windows', role: 'group', 'aria-label': t('chartTitle') },
+            [
+              ['12h', t('chart12h')],
+              ['24h', t('chart24h')],
+              ['48h', t('chart48h')],
+              ['7d', t('chart7d')],
+            ].map(([value, label]) => h('button', {
+              key: value,
+              type: 'button',
+              className: `l1m-chart-window${windowKey === value ? ' on' : ''}`,
+              'aria-pressed': windowKey === value,
+              onClick: () => setWindowKey(value),
+            }, label)))),
+        h('div', { className: 'l1m-chart-legend' },
+          seriesDefs.map((series) => h('span', { key: series.key },
+            h('i', { style: { background: series.color } }),
+            series.label))),
+        body)
+    }
+
     // ── overview tab ────────────────────────────────────────────────────────
 
     function OverviewTab({ snapshot, t }) {
@@ -1184,6 +1420,7 @@ window.__ModuleLoader__.load({
               spec.count === null || spec.count === undefined
                 ? h('strong', null, '—')
                 : h('strong', null, fmtInt(spec.count), h('small', null, t('specUnit')))))))),
+        h(HistoryChart, { snapshot, t }),
         h('section', { className: 'l1m-card l1m-node-panel' },
           h('div', { className: 'l1m-node-headrow' },
             h('h2', null, t('nodeTitle')),
