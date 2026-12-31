@@ -88,6 +88,13 @@ window.__ModuleLoader__.load({
       badgeTaint: '污点 {n}',
       nodeFreeTitle: '剩余 {n} 卡',
       nodeCardAria: '{id}，{status}，请求占用 {req} / {alloc} 卡',
+      nodeFreeBadge: '余 {n}',
+      partialBanner: '局部可用：节点或队列数据不完整，可稍后刷新',
+      detailLoading: '正在读取完整节点信息…',
+      detailError: '完整节点信息读取失败：{error}',
+      detailRetry: '重试',
+      detailWorkloadPending: '读取工作负载信息…',
+      detailWorkloadUnavailable: '工作负载信息不可用',
       colNode: '节点',
       colStatus: '状态',
       colTaints: '污点',
@@ -230,6 +237,13 @@ window.__ModuleLoader__.load({
       badgeTaint: 'Taints {n}',
       nodeFreeTitle: '{n} free',
       nodeCardAria: '{id}, {status}, {req} / {alloc} GPUs requested',
+      nodeFreeBadge: 'free {n}',
+      partialBanner: 'Partial: node or queue data is incomplete; refresh later',
+      detailLoading: 'Loading full node details…',
+      detailError: 'Failed to load full node details: {error}',
+      detailRetry: 'Retry',
+      detailWorkloadPending: 'Loading workload info…',
+      detailWorkloadUnavailable: 'Workload info unavailable',
       colNode: 'Node',
       colStatus: 'Status',
       colTaints: 'Taints',
@@ -444,7 +458,7 @@ window.__ModuleLoader__.load({
 .l1m-spec{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);min-width:0}
 .l1m-spec span{font-size:11px;color:var(--dsw-alias-label-secondary)}
 .l1m-spec strong{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums;font-weight:650}
-.l1m-spec.zero strong{color:var(--dsw-alias-state-idle-primary)}
+.l1m-spec.zero strong{color:var(--dsw-alias-label-secondary)}
 .l1m-spec small{font-size:10px;color:var(--dsw-alias-label-secondary);font-weight:400;margin-left:3px}
 .l1m-node-panel{margin-bottom:12px}
 .l1m-node-headrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
@@ -467,6 +481,7 @@ window.__ModuleLoader__.load({
 .l1m-node.has-room{border-color:var(--dsw-alias-state-success-primary)}
 .l1m-node.not-ready{opacity:.68}
 .l1m-node.highlighted{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.l1m-node.context{opacity:.55}
 .l1m-node-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0}
 .l1m-node-head strong{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .l1m-free{font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);flex:0 0 auto}
@@ -482,6 +497,8 @@ window.__ModuleLoader__.load({
 .l1m-track{height:4px;border-radius:2px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
 .l1m-track i{display:block;height:100%;border-radius:2px;background:var(--dsw-alias-brand-primary)}
 .l1m-node-foot{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;font-size:10px;color:var(--dsw-alias-label-secondary)}
+.l1m-node-foot .l1m-badge{margin-left:3px}
+.l1m-row-click.highlighted td{background:var(--dsw-alias-bg-layer-2)}
 .l1m-badge{display:inline-flex;align-items:center;border:1px solid var(--dsw-alias-border-l2);border-radius:4px;padding:0 4px;font-size:10px;line-height:16px;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
 .l1m-badge.ok{color:var(--dsw-alias-state-success-primary);border-color:var(--dsw-alias-state-success-primary)}
 .l1m-badge.err{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}
@@ -565,11 +582,12 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    function NodeCard({ node, selected, highlighted, onClick, t }) {
+    function NodeCard({ node, selected, highlighted, context, onClick, t }) {
       const classes = ['l1m-node']
       if (node.ready === true && node.free > 0) classes.push('has-room')
       if (node.ready === false) classes.push('not-ready')
       if (highlighted) classes.push('highlighted')
+      if (context) classes.push('context')
       if (selected) classes.push('selected')
       return h('button', {
         type: 'button',
@@ -583,50 +601,124 @@ window.__ModuleLoader__.load({
         h('span', {
           className: `l1m-free${node.free > 0 ? ' has' : ''}`,
           title: t('nodeFreeTitle', { n: node.free }),
-        }, String(node.free))),
+        }, t('nodeFreeBadge', { n: node.free }))),
       h(SlotStrip, { slots: node.slots, t }),
-      h(ProgressRail, { label: t('cpuRequest'), value: node.cpuReq, unit: t('unitCore'), part: node.cpuReq, whole: node.cpuCap }),
-      h(ProgressRail, { label: t('memRequest'), value: node.memReq, unit: t('unitGiB'), part: node.memReq, whole: node.memCap }),
+      h(ProgressRail, { label: t('cpuRequest'), unit: t('unitCore'), part: node.cpuReq, whole: node.cpuCap }),
+      h(ProgressRail, { label: t('memRequest'), unit: t('unitGiB'), part: node.memReq, whole: node.memCap }),
       h('span', { className: 'l1m-node-foot' },
         h('span', null, `${node.req}/${node.alloc} GPU`),
         h('span', null,
           node.recent ? h(Badge, { tone: 'warn' }, t('badgeRecent')) : null,
-          ' ',
+          node.ended ? h(Badge, null, t('badgeEnded')) : null,
+          (node.taints || []).length > 0 ? h(Badge, { tone: 'warn' }, t('badgeTaint', { n: node.taints.length })) : null,
           h(Badge, { tone: node.ready === true ? 'ok' : node.ready === false ? 'err' : '' }, statusLabel(node, t)))))
     }
 
-    function NodeDetail({ node, t, onClose }) {
+    function NodeDetail({ node, detail, loading, error, onRetry, t, onClose }) {
+      const dialogRef = useRef(null)
+      const closeRef = useRef(null)
+      const previousRef = useRef(null)
+      const onCloseRef = useRef(onClose)
+      onCloseRef.current = onClose
+
       useEffect(() => {
+        previousRef.current = document.activeElement
+        const timer = window.setTimeout(() => {
+          const target = closeRef.current || dialogRef.current
+          if (target && typeof target.focus === 'function') target.focus()
+        }, 0)
         const onKey = (event) => {
-          if (event.key === 'Escape') onClose()
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            onCloseRef.current()
+            return
+          }
+          if (event.key !== 'Tab') return
+          const root = dialogRef.current
+          if (!root) return
+          const focusable = Array.from(root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+            .filter((el) => !el.disabled && el.offsetParent !== null)
+          if (focusable.length === 0) {
+            event.preventDefault()
+            root.focus()
+            return
+          }
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          const active = document.activeElement
+          if (event.shiftKey) {
+            if (active === first || active === root) {
+              event.preventDefault()
+              last.focus()
+            }
+          } else if (active === last) {
+            event.preventDefault()
+            first.focus()
+          }
         }
-        document.addEventListener('keydown', onKey)
-        return () => document.removeEventListener('keydown', onKey)
-      }, [onClose])
-      const slots = node.slots || []
+        document.addEventListener('keydown', onKey, true)
+        return () => {
+          window.clearTimeout(timer)
+          document.removeEventListener('keydown', onKey, true)
+          const previous = previousRef.current
+          if (previous && typeof previous.focus === 'function') {
+            try { previous.focus() } catch {}
+          }
+        }
+      }, [])
+
+      const display = detail || node
+      const slots = display.slots || []
+      const hasDetail = detail !== null && detail !== undefined
+
+      const workloadOf = (slot) => {
+        if (slot.st === 'free') return h('div', { className: 'l1m-muted' }, t('detailNoWorkload'))
+        if (!hasDetail) {
+          return h('div', { className: 'l1m-muted' }, loading ? t('detailWorkloadPending') : t('detailWorkloadUnavailable'))
+        }
+        return h('div', null,
+          h('div', { className: 'l1m-mono' }, slot.w || slot.p || '—'),
+          h('div', { className: 'l1m-muted' }, `${slot.ns || '—'} / ${slot.q || '—'}${slot.pr ? ` · ${slot.pr}` : ''}`))
+      }
+
       return h('div', {
         className: 'l1m-overlay',
         onClick: (event) => { if (event.target === event.currentTarget) onClose() },
       },
-      h('aside', { className: 'l1m-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': node.id },
+      h('aside', {
+        className: 'l1m-drawer',
+        ref: dialogRef,
+        tabIndex: -1,
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': node.id,
+      },
         h('div', { className: 'l1m-drawer-head' },
           h('div', null,
-            h('h2', null, node.name),
-            h('div', { className: 'l1m-mono l1m-muted' }, node.id),
+            h('h2', null, display.name),
+            h('div', { className: 'l1m-mono l1m-muted' }, display.id),
             h('div', { style: { marginTop: '6px', display: 'flex', gap: '5px', flexWrap: 'wrap' } },
-              h(Badge, { tone: node.ready === true ? 'ok' : node.ready === false ? 'err' : '' }, statusLabel(node, t)),
-              node.recent ? h(Badge, { tone: 'warn' }, t('badgeRecent')) : null,
-              node.ended ? h(Badge, null, t('badgeEnded')) : null,
-              (node.taints || []).length > 0 ? h(Badge, { tone: 'warn' }, t('badgeTaint', { n: node.taints.length })) : null)),
-          h('button', { type: 'button', className: 'l1m-btn small', onClick: onClose }, t('close'))),
+              h(Badge, { tone: display.ready === true ? 'ok' : display.ready === false ? 'err' : '' }, statusLabel(display, t)),
+              display.recent ? h(Badge, { tone: 'warn' }, t('badgeRecent')) : null,
+              display.ended ? h(Badge, null, t('badgeEnded')) : null,
+              (display.taints || []).length > 0 ? h(Badge, { tone: 'warn' }, t('badgeTaint', { n: display.taints.length })) : null)),
+          h('button', { type: 'button', className: 'l1m-btn small', ref: closeRef, onClick: onClose }, t('close'))),
+        loading && !hasDetail
+          ? h('div', { className: 'l1m-muted', role: 'status', style: { marginTop: '6px' } }, t('detailLoading'))
+          : null,
+        error && !hasDetail
+          ? h('div', { className: 'l1m-msg-cell', role: 'alert', style: { marginTop: '6px' } },
+            t('detailError', { error }),
+            h('button', { type: 'button', className: 'l1m-btn small', style: { marginLeft: '8px' }, onClick: onRetry }, t('detailRetry')))
+          : null,
         h('div', { className: 'l1m-muted', style: { marginTop: '4px' } }, t('detailGpu')),
-        h('div', { className: 'l1m-mono', style: { marginTop: '4px' } }, `${node.req} / ${node.alloc} / ${node.free}`),
-        h(ProgressRail, { label: t('detailCpu'), part: node.cpuReq, whole: node.cpuCap, unit: t('unitCore') }),
-        h(ProgressRail, { label: t('detailMem'), part: node.memReq, whole: node.memCap, unit: t('unitGiB') }),
-        (node.taints || []).length > 0
+        h('div', { className: 'l1m-mono', style: { marginTop: '4px' } }, `${display.req} / ${display.alloc} / ${display.free}`),
+        h(ProgressRail, { label: t('detailCpu'), part: display.cpuReq, whole: display.cpuCap, unit: t('unitCore') }),
+        h(ProgressRail, { label: t('detailMem'), part: display.memReq, whole: display.memCap, unit: t('unitGiB') }),
+        (display.taints || []).length > 0
           ? h('div', null,
             h('h3', null, t('detailTaints')),
-            h('div', { className: 'l1m-slot-list' }, node.taints.map((taint, index) => h('div', { key: index, className: 'l1m-mono' }, taint))))
+            h('div', { className: 'l1m-slot-list' }, display.taints.map((taint, index) => h('div', { key: index, className: 'l1m-mono' }, taint))))
           : null,
         h('h3', null, t('detailSlots')),
         h('div', { className: 'l1m-slot-list' },
@@ -638,11 +730,7 @@ window.__ModuleLoader__.load({
                 h('div', null,
                   h(Badge, { tone: slot.st === 'free' ? 'ok' : '' }, slot.st === 'free' ? t('slotFree') : t('slotUsed')),
                   slot.r === 1 ? h('span', { style: { marginLeft: '5px' } }, h(Badge, { tone: 'warn' }, t('badgeRecent'))) : null),
-                slot.st === 'free'
-                  ? h('div', { className: 'l1m-muted' }, t('detailNoWorkload'))
-                  : h('div', null,
-                    h('div', { className: 'l1m-mono' }, slot.w || slot.p || '—'),
-                    h('div', { className: 'l1m-muted' }, `${slot.ns || '—'} / ${slot.q || '—'}${slot.pr ? ` · ${slot.pr}` : ''}`))))))))
+                workloadOf(slot)))))))
     }
 
     // ── data hooks ──────────────────────────────────────────────────────────
@@ -754,14 +842,20 @@ window.__ModuleLoader__.load({
     }
 
     function useNodeDetail(id, tick) {
-      const [state, setState] = useState({ node: null, error: null })
+      const [state, setState] = useState({ id: null, node: null, loading: false, error: null })
       useEffect(() => {
         if (!id) {
-          setState({ node: null, error: null })
+          setState({ id: null, node: null, loading: false, error: null })
           return undefined
         }
         let cancelled = false
         const ctrl = new AbortController()
+        setState((previous) => ({
+          id,
+          node: previous.id === id ? previous.node : null,
+          loading: true,
+          error: null,
+        }))
         fetch(`${ROUTE}/node?id=${encodeURIComponent(id)}`, { signal: ctrl.signal, cache: 'no-store' })
           .then((response) => {
             if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -769,18 +863,22 @@ window.__ModuleLoader__.load({
           })
           .then((data) => {
             if (cancelled) return
-            setState({ node: data?.ok ? data.node : null, error: data?.ok ? null : (data?.error || 'not found') })
+            setState({ id, node: data?.ok ? data.node : null, loading: false, error: data?.ok ? null : (data?.error || 'not found') })
           })
           .catch((error) => {
             if (error?.name === 'AbortError' || cancelled) return
-            setState((previous) => ({ ...previous, error: String(error?.message || error) }))
+            setState((previous) => ({ ...previous, id, loading: false, error: String(error?.message || error) }))
           })
         return () => {
           cancelled = true
           ctrl.abort()
         }
       }, [id, tick])
-      return state
+      return {
+        node: state.id === id ? state.node : null,
+        loading: state.id === id ? state.loading : id !== null,
+        error: state.id === id ? state.error : null,
+      }
     }
 
     function Pager({ data, onPage, t }) {
@@ -801,6 +899,46 @@ window.__ModuleLoader__.load({
         }, t('next')))
     }
 
+    function NodeListTable({ nodes, t, quota, selectedId, onSelect }) {
+      if (nodes.length === 0) return h('div', { className: 'l1m-empty' }, t('noNodes'))
+      return h('div', { className: 'l1m-table-wrap' },
+        h('table', { className: 'l1m-table' },
+          h('thead', null, h('tr', null,
+            h('th', null, t('colNode')),
+            h('th', null, t('colStatus')),
+            h('th', null, 'GPU'),
+            h('th', null, t('cpuRequest')),
+            h('th', null, t('memRequest')),
+            h('th', null, t('colTaints')))),
+          h('tbody', null,
+            nodes.map((node) => {
+              const highlighted = quota !== '' && (node.quotas || []).includes(quota)
+              return h('tr', {
+                key: node.id,
+                className: `l1m-row-click${highlighted ? ' highlighted' : ''}`,
+                tabIndex: 0,
+                role: 'button',
+                'aria-label': t('nodeCardAria', { id: node.id, status: statusLabel(node, t), req: node.req, alloc: node.alloc }),
+                onClick: () => onSelect(node.id),
+                onKeyDown: (event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    onSelect(node.id)
+                  }
+                },
+              },
+              h('td', null, h('div', { className: 'l1m-row-title' }, node.name), h('div', { className: 'l1m-mono l1m-muted' }, node.id)),
+              h('td', null, h(Badge, { tone: node.ready === true ? 'ok' : node.ready === false ? 'err' : '' }, statusLabel(node, t))),
+              h('td', null, `${node.req} / ${node.alloc} / ${node.free}`),
+              h('td', null, `${fmtQty(node.cpuReq)} / ${fmtQty(node.cpuCap)}`),
+              h('td', null, `${fmtQty(node.memReq)} / ${fmtQty(node.memCap)}`),
+              h('td', null,
+                node.recent ? h(Badge, { tone: 'warn' }, t('badgeRecent')) : null,
+                node.ended ? h(Badge, null, t('badgeEnded')) : null,
+                (node.taints || []).length > 0 ? h(Badge, { tone: 'warn' }, t('badgeTaint', { n: node.taints.length })) : null))
+            }))))
+    }
+
     // ── overview tab ────────────────────────────────────────────────────────
 
     function OverviewTab({ snapshot, t }) {
@@ -810,6 +948,7 @@ window.__ModuleLoader__.load({
       const [quota, setQuota] = useState('')
       const [limit, setLimit] = useState(160)
       const [selectedId, setSelectedId] = useState(null)
+      const [detailRetry, setDetailRetry] = useState(0)
 
       const nodes = snapshot.nodes || []
       const summary = snapshot.summary || {}
@@ -818,8 +957,8 @@ window.__ModuleLoader__.load({
       const quotaOptions = useMemo(() => {
         const set = new Set()
         for (const node of nodes) {
-          for (const slot of node.slots || []) {
-            if (slot.q) set.add(slot.q)
+          for (const name of node.quotas || []) {
+            if (name) set.add(name)
           }
         }
         return [...set].sort()
@@ -829,17 +968,16 @@ window.__ModuleLoader__.load({
         const needle = search.trim().toLowerCase()
         return nodes.filter((node) => {
           if (!nodeMatchesFilter(node, filter)) return false
-          if (quota !== '' && !(node.slots || []).some((slot) => slot.q === quota)) return false
           if (needle === '') return true
-          const hay = `${node.id} ${node.name} ${(node.slots || []).map((slot) => `${slot.w || ''} ${slot.q || ''} ${slot.ns || ''} ${slot.pr || ''}`).join(' ')}`.toLowerCase()
+          const hay = `${node.id} ${node.name} ${(node.quotas || []).join(' ')} ${node.searchText || ''}`.toLowerCase()
           return hay.includes(needle)
         })
-      }, [nodes, search, filter, quota])
+      }, [nodes, search, filter])
 
-      useEffect(() => { setLimit(160) }, [search, filter, quota])
+      useEffect(() => { setLimit(160) }, [search, filter])
 
       const selectedNode = selectedId === null ? null : nodes.find((node) => node.id === selectedId) || null
-      const { node: selectedDetail } = useNodeDetail(selectedNode?.id || null, snapshot.fetchedAt)
+      const detailState = useNodeDetail(selectedNode?.id || null, `${snapshot.fetchedAt}:${detailRetry}`)
 
       useEffect(() => {
         if (selectedId !== null && !nodes.some((node) => node.id === selectedId)) setSelectedId(null)
@@ -950,47 +1088,19 @@ window.__ModuleLoader__.load({
             ? (filtered.length === 0
               ? h('div', { className: 'l1m-empty' }, t('noNodes'))
               : h('div', { className: 'l1m-node-grid' },
-                shown.map((node) => h(NodeCard, {
-                  key: node.id,
-                  node,
-                  selected: selectedId === node.id,
-                  highlighted: quota !== '' && (node.slots || []).some((slot) => slot.q === quota),
-                  onClick: () => setSelectedId(node.id),
-                  t,
-                }))))
-            : (filtered.length === 0
-              ? h('div', { className: 'l1m-empty' }, t('noNodes'))
-              : h('div', { className: 'l1m-table-wrap' },
-                h('table', { className: 'l1m-table' },
-                  h('thead', null, h('tr', null,
-                    h('th', null, t('colNode')),
-                    h('th', null, t('colStatus')),
-                    h('th', null, 'GPU'),
-                    h('th', null, t('cpuRequest')),
-                    h('th', null, t('memRequest')),
-                    h('th', null, t('colTaints')))),
-                  h('tbody', null,
-                    shown.map((node) => h('tr', {
-                      key: node.id,
-                      className: 'l1m-row-click',
-                      tabIndex: 0,
-                      onClick: () => setSelectedId(node.id),
-                      onKeyDown: (event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault()
-                          setSelectedId(node.id)
-                        }
-                      },
-                    },
-                    h('td', null, h('div', { className: 'l1m-row-title' }, node.name), h('div', { className: 'l1m-mono l1m-muted' }, node.id)),
-                    h('td', null, h(Badge, { tone: node.ready === true ? 'ok' : node.ready === false ? 'err' : '' }, statusLabel(node, t))),
-                    h('td', null, `${node.req} / ${node.alloc} / ${node.free}`),
-                    h('td', null, `${fmtQty(node.cpuReq)} / ${fmtQty(node.cpuCap)}`),
-                    h('td', null, `${fmtQty(node.memReq)} / ${fmtQty(node.memCap)}`),
-                    h('td', null,
-                      node.recent ? h(Badge, { tone: 'warn' }, t('badgeRecent')) : null,
-                      ' ',
-                      (node.taints || []).length > 0 ? h(Badge, { tone: 'warn' }, t('badgeTaint', { n: node.taints.length })) : null))))))),
+                shown.map((node) => {
+                  const highlighted = quota !== '' && (node.quotas || []).includes(quota)
+                  return h(NodeCard, {
+                    key: node.id,
+                    node,
+                    selected: selectedId === node.id,
+                    highlighted,
+                    context: quota !== '' && !highlighted,
+                    onClick: () => setSelectedId(node.id),
+                    t,
+                  })
+                })))
+            : h(NodeListTable, { nodes: shown, t, quota, selectedId, onSelect: setSelectedId }),
           remaining > 0
             ? h('div', { className: 'l1m-more' },
               h('button', {
@@ -1000,7 +1110,15 @@ window.__ModuleLoader__.load({
               }, t('loadMore', { n: remaining })))
             : null),
         selectedNode !== null
-          ? h(NodeDetail, { node: selectedDetail || selectedNode, t, onClose: () => setSelectedId(null) })
+          ? h(NodeDetail, {
+            node: selectedNode,
+            detail: detailState.node,
+            loading: detailState.loading,
+            error: detailState.error,
+            onRetry: () => setDetailRetry((value) => value + 1),
+            t,
+            onClose: () => setSelectedId(null),
+          })
           : null)
     }
 
@@ -1270,6 +1388,13 @@ window.__ModuleLoader__.load({
       const needLogin = auth?.needLogin === true
       const meta = snapshot?.meta || {}
       const partial = snapshot?.ok && (meta.nodesStatus === 'partial' || meta.queueStatus === 'partial' || snapshot.stale)
+      const partialText = !snapshot?.ok
+        ? null
+        : (snapshot.warnings || []).length > 0
+          ? `${t('partial')}：${snapshot.warnings.join(' · ')}`
+          : partial
+            ? t('partialBanner')
+            : null
 
       const tabs = [
         ['overview', t('tabOverview')],
@@ -1285,7 +1410,10 @@ window.__ModuleLoader__.load({
               h('h1', null, t('title')),
               h('div', { className: 'l1m-sub' }, t('subtitle'))),
             h('div', { className: 'l1m-head-right' },
-              h('span', { className: `l1m-dot${snapshot?.ok ? (partial ? ' warn' : '') : ' err'}` }),
+              h('span', {
+                className: `l1m-dot${snapshot?.ok ? (partial ? ' warn' : '') : ' err'}`,
+                title: partial ? t('partial') : undefined,
+              }),
               snapshot?.ok && meta.nodesGeneratedAt
                 ? h('span', null, t('nodesUpdated', { time: fmtDate(meta.nodesGeneratedAt) }))
                 : null,
@@ -1331,8 +1459,8 @@ window.__ModuleLoader__.load({
                       needLogin ? h('code', { className: 'l1m-mono' }, t('authCommand')) : null,
                       h('button', { type: 'button', className: 'l1m-btn small', onClick: refresh }, t('retry')))
                     : null,
-                  (snapshot.warnings || []).length > 0
-                    ? h('div', { className: 'l1m-banner' }, `${t('partial')}：${snapshot.warnings.join(' · ')}`)
+                  partialText !== null
+                    ? h('div', { className: 'l1m-banner' }, partialText)
                     : null,
                   h('div', { className: 'l1m-tabs', role: 'tablist' },
                     tabs.map(([value, label]) => h('button', {
