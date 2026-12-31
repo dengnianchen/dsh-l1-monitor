@@ -89,7 +89,6 @@ window.__ModuleLoader__.load({
       nodeFreeTitle: '剩余 {n} 卡',
       nodeCardAria: '{id}，{status}，请求占用 {req} / {alloc} 卡',
       nodeFreeBadge: '余 {n}',
-      partialBanner: '局部可用：节点或队列数据不完整，可稍后刷新',
       detailLoading: '正在读取完整节点信息…',
       detailError: '完整节点信息读取失败：{error}',
       detailRetry: '重试',
@@ -238,7 +237,6 @@ window.__ModuleLoader__.load({
       nodeFreeTitle: '{n} free',
       nodeCardAria: '{id}, {status}, {req} / {alloc} GPUs requested',
       nodeFreeBadge: 'free {n}',
-      partialBanner: 'Partial: node or queue data is incomplete; refresh later',
       detailLoading: 'Loading full node details…',
       detailError: 'Failed to load full node details: {error}',
       detailRetry: 'Retry',
@@ -1387,14 +1385,14 @@ window.__ModuleLoader__.load({
       const auth = snapshot?.auth || null
       const needLogin = auth?.needLogin === true
       const meta = snapshot?.meta || {}
-      const partial = snapshot?.ok && (meta.nodesStatus === 'partial' || meta.queueStatus === 'partial' || snapshot.stale)
+      // 上游 nodes/queue 的 status 天然常为 partial（performance/quota section 默认关闭），
+      // 不代表这份数据此刻不可用；只有真正失败或回退旧数据时才提示。
+      const degraded = snapshot?.ok === true && (snapshot.stale === true || (snapshot.warnings || []).length > 0)
       const partialText = !snapshot?.ok
         ? null
         : (snapshot.warnings || []).length > 0
           ? `${t('partial')}：${snapshot.warnings.join(' · ')}`
-          : partial
-            ? t('partialBanner')
-            : null
+          : null
 
       const tabs = [
         ['overview', t('tabOverview')],
@@ -1411,8 +1409,8 @@ window.__ModuleLoader__.load({
               h('div', { className: 'l1m-sub' }, t('subtitle'))),
             h('div', { className: 'l1m-head-right' },
               h('span', {
-                className: `l1m-dot${snapshot?.ok ? (partial ? ' warn' : '') : ' err'}`,
-                title: partial ? t('partial') : undefined,
+                className: `l1m-dot${snapshot?.ok ? (degraded ? ' warn' : '') : ' err'}`,
+                title: degraded ? t('partial') : undefined,
               }),
               snapshot?.ok && meta.nodesGeneratedAt
                 ? h('span', null, t('nodesUpdated', { time: fmtDate(meta.nodesGeneratedAt) }))

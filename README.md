@@ -67,7 +67,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.2
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.3
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -110,5 +110,6 @@ node tests/host.test.mjs
 
 ## 版本
 
+- `0.1.0-alpha.3`：上游 nodes/queue 的 `status=partial` 是固定源状态（performance/quota section 默认关闭），不再据此显示「局部可用」横幅；只有接口失败或回退旧数据时才提示。
 - `0.1.0-alpha.2`：修复状态快照丢失配额组摘要导致高亮/搜索失效；配额组改为真正高亮不过滤；补局部可用提示、节点详情加载/错误态、抽屉焦点管理与无障碍标签；可读性细节。
 - `0.1.0-alpha.1`：首版（共享池概况、节点卡片/列表/详情、配额组资源、任务队列）
