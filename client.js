@@ -676,14 +676,17 @@ window.__ModuleLoader__.load({
 .l1s-quota-list{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow:auto}
 .l1s-quota{box-sizing:border-box;display:flex;flex-direction:column;gap:3px;width:100%;min-width:0;padding:5px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .l1s-quota:hover{border-color:var(--dsw-alias-border-l2)}
-.l1s-quota-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-width:0}
-.l1s-quota-name{min-width:0;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.l1s-quota-gpu{flex:0 0 auto;font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary);white-space:nowrap}
-.l1s-quota-proj{font-size:9.5px;color:var(--dsw-alias-label-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l1s-quota-head{display:flex;align-items:center;gap:5px;min-width:0}
+.l1s-quota-name{flex:0 1 auto;min-width:0;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l1s-quota-counts{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px}
+.l1s-quota-stat{display:inline-flex;align-items:center;gap:2px;font-size:10px;line-height:16px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.l1s-quota-stat svg{display:block;width:11px;height:11px}
+.l1s-quota-stat.running svg{color:var(--dsw-alias-state-success-primary)}
+.l1s-quota-stat.pending svg{color:var(--dsw-alias-state-warn-primary)}
+.l1s-quota-stat b{color:var(--dsw-alias-label-primary);font-weight:600}
+.l1s-quota-gpu{flex:0 0 auto;margin-left:auto;font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary);white-space:nowrap}
 .l1s-track{height:3px;border-radius:2px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
 .l1s-track i{display:block;height:100%;border-radius:2px;background:var(--dsw-alias-brand-primary)}
-.l1s-quota-line{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
-.l1s-quota-line b{color:var(--dsw-alias-label-primary);font-weight:600}
 .l1s-empty{padding:2px 0;font-size:10.5px;color:var(--dsw-alias-label-secondary)}
 `
 
@@ -1889,6 +1892,17 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'l1m-foot' }, t('footerNote')))))
     }
 
+    function RunningIcon() {
+      return h('svg', { viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true', focusable: 'false' },
+        h('path', { d: 'M5 3.2v9.6L12.6 8 5 3.2Z', fill: 'currentColor' }))
+    }
+
+    function PendingIcon() {
+      return h('svg', { viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true', focusable: 'false' },
+        h('circle', { cx: 8, cy: 8, r: 5.4, stroke: 'currentColor', strokeWidth: 1.4 }),
+        h('path', { d: 'M8 4.8V8l2.2 1.4', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+    }
+
     function SidebarStatusCard({ t, onOpenTab, onOpenSettings }) {
       const { snapshot, loading, transportError } = useSnapshot()
       const summary = snapshot?.summary || {}
@@ -1959,8 +1973,20 @@ window.__ModuleLoader__.load({
                       },
                       h('span', { className: 'l1s-quota-head' },
                         h('span', { className: 'l1s-quota-name' }, group.name || group.id || '—'),
+                        h('span', { className: 'l1s-quota-counts' },
+                          h('span', {
+                            className: 'l1s-quota-stat running',
+                            title: `${t('sidebarRunning')} ${fmtInt(group.running)}`,
+                            'aria-label': `${t('sidebarRunning')} ${fmtInt(group.running)}`,
+                            role: 'img',
+                          }, h(RunningIcon), h('b', null, fmtInt(group.running))),
+                          h('span', {
+                            className: 'l1s-quota-stat pending',
+                            title: `${t('sidebarPending')} ${fmtInt(group.pending)}`,
+                            'aria-label': `${t('sidebarPending')} ${fmtInt(group.pending)}`,
+                            role: 'img',
+                          }, h(PendingIcon), h('b', null, fmtInt(group.pending)))),
                         h('span', { className: 'l1s-quota-gpu' }, `${fmtInt(group.gpuRequest)} / ${fmtInt(group.parallelQuota)}`)),
-                      h('span', { className: 'l1s-quota-proj' }, group.project || '—'),
                       h('span', {
                         className: 'l1s-track',
                         role: 'progressbar',
@@ -1968,10 +1994,7 @@ window.__ModuleLoader__.load({
                         'aria-valuemin': 0,
                         'aria-valuemax': 100,
                         'aria-valuenow': Math.round(ratio),
-                      }, h('i', { style: { width: `${ratio}%` } })),
-                      h('span', { className: 'l1s-quota-line' },
-                        h('span', null, `${t('sidebarRunning')} `, h('b', null, fmtInt(group.running))),
-                        h('span', null, `${t('sidebarPending')} `, h('b', null, fmtInt(group.pending)))))
+                      }, h('i', { style: { width: `${ratio}%` } })))
                     })))))
     }
 
