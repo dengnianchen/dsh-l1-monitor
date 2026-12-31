@@ -8,6 +8,15 @@
 
 ## 页面内容
 
+### 左侧栏状态卡
+
+左侧栏（OSS 用量与模型负载之间）新增紧凑的「L1 共享池」卡片（侧栏收起成窄条时不显示）：
+
+- 节点剩余卡数
+- 4 个可调度规格（1 / 2 / 4 / 8 卡）数量
+- 当前账号每个可见配额组的 GPU 申请 / 并发额度、运行中与排队中任务数
+- 点标题或「打开完整面板」进入主面板；数据与主面板共用同一份 `/dsh-l1-monitor/state` 快照，默认每 10 秒刷新
+
 ### 共享池概况
 
 - 四项指标：**节点可分配 / GPU 申请量 / 节点剩余 / 未调度 Pod 申请**
@@ -67,7 +76,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.3
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.4
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -110,6 +119,7 @@ node tests/host.test.mjs
 
 ## 版本
 
+- `0.1.0-alpha.4`：左侧栏新增「L1 共享池」状态卡（节点剩余、可调度规格、当前账号配额组的 GPU 申请/并发额度与运行/排队任务数）。
 - `0.1.0-alpha.3`：上游 nodes/queue 的 `status=partial` 是固定源状态（performance/quota section 默认关闭），不再据此显示「局部可用」横幅；只有接口失败或回退旧数据时才提示。
 - `0.1.0-alpha.2`：修复状态快照丢失配额组摘要导致高亮/搜索失效；配额组改为真正高亮不过滤；补局部可用提示、节点详情加载/错误态、抽屉焦点管理与无障碍标签；可读性细节。
 - `0.1.0-alpha.1`：首版（共享池概况、节点卡片/列表/详情、配额组资源、任务队列）
