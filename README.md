@@ -84,7 +84,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.6
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.7
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -129,6 +129,7 @@ node tests/host.test.mjs
 
 ## 版本
 
+- `0.1.0-alpha.7`：设置页去掉「L1 调度观测 · 设置」标题行与卡片边框/背景，改为全宽布局。
 - `0.1.0-alpha.6`：侧栏卡片改为「L1 调度观测」标题 + 设置图标；节点剩余与可调度规格合并为一行并可点击进入共享池概况；配额组卡片可点击进入配额组资源页；去掉「我的配额组」标题与「打开完整面板」；新增插件设置页（登录状态展示、一键打开浏览器登录）与 `/auth`、`/login` 接口。
 - `0.1.0-alpha.5`：修复左侧栏 L1 共享池卡片未撑满侧栏、比其他侧栏卡片窄的问题（补 `width:100%; flex:0 0 100%; box-sizing:border-box`）。
 - `0.1.0-alpha.4`：左侧栏新增「L1 共享池」状态卡（节点剩余、可调度规格、当前账号配额组的 GPU 申请/并发额度与运行/排队任务数）。

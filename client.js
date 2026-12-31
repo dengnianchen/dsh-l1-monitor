@@ -648,9 +648,8 @@ window.__ModuleLoader__.load({
 `
 
     const SETTINGS_CSS = `
-.l1set{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;max-width:660px;padding:16px 18px 24px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55}
-.l1set h2{margin:0;font-size:16px;font-weight:650}
-.l1set-card{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}
+.l1set{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;width:100%;max-width:none;padding:0;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55}
+.l1set-card{display:flex;flex-direction:column;gap:8px;padding:0;border:0;border-radius:0;background:transparent}
 .l1set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .l1set-label{font-size:12px;color:var(--dsw-alias-label-secondary)}
 .l1set-state{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
@@ -1836,7 +1835,6 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'l1set' },
         h('style', null, SETTINGS_CSS),
-        h('h2', null, t('settingsTitle')),
         h('div', { className: 'l1set-card' },
           h('div', { className: 'l1set-row' },
             h('span', { className: 'l1set-label' }, t('settingsLoginTitle')),
