@@ -16,8 +16,16 @@ window.__ModuleLoader__.load({
 
     const NS = 'l1-monitor'
     const PANEL_ID = 'l1-monitor'
+    const PACKAGE_NAME = '@dyapple/dsh-l1-monitor'
     const ROUTE = '/dsh-l1-monitor'
     const PAGE_SIZE = 20
+    const TAB_EVENT = 'dsh-l1-monitor:select-tab'
+    let pendingTab = 'overview'
+    function requestTab(tab) {
+      if (tab !== 'overview' && tab !== 'quota' && tab !== 'queue') return
+      pendingTab = tab
+      try { window.dispatchEvent(new CustomEvent(TAB_EVENT, { detail: { tab } })) } catch {}
+    }
 
     // ── dictionaries ────────────────────────────────────────────────────────
 
@@ -167,8 +175,27 @@ window.__ModuleLoader__.load({
       unitS: '秒',
       footerNote: '只读监控 · 数据来自 portalx L1 调度观测',
       noQueueData: '暂未取得队列缓存，请稍后刷新',
-      sidebarTitle: 'L1 共享池',
+      sidebarTitle: 'L1 调度观测',
       sidebarUpdated: '更新于 {time}',
+      settingsTitle: 'L1 调度观测 · 设置',
+      settingsLoginTitle: '集群平台登录状态',
+      settingsChecking: '检测中…',
+      settingsLoggedIn: '已登录',
+      settingsExpired: '登录已失效',
+      settingsUnknown: '无法确定',
+      settingsCheckFailed: '检测失败',
+      settingsLoggedInNote: '集群平台登录态有效，看板数据可正常读取。',
+      settingsExpiredNote: '当前登录态已失效，点击下面按钮打开浏览器扫码登录。',
+      settingsUnknownNote: '暂时无法确认登录状态，请稍后重新检测。',
+      settingsOpenBrowser: '打开浏览器登录',
+      settingsOpening: '正在打开登录窗口…',
+      settingsWaitingTitle: '等待扫码登录',
+      settingsWaiting: '登录窗口已打开，请在浏览器中扫码登录；完成后会自动关闭并回到无头模式。',
+      settingsRecheck: '重新检测',
+      settingsApp: '应用',
+      settingsModule: '鉴权模块',
+      settingsLoginError: '启动登录失败：{error}',
+      settingsPollHint: '本页会自动检测登录状态；登录成功后数据面板会在下一轮刷新恢复。',
       sidebarFree: '节点剩余',
       sidebarSpecs: '可调度规格',
       sidebarSpecLabel: '{n} 卡',
@@ -329,8 +356,27 @@ window.__ModuleLoader__.load({
       unitS: 's',
       footerNote: 'Read-only monitor · data from portalx L1 scheduling',
       noQueueData: 'Queue cache is not available yet; refresh later',
-      sidebarTitle: 'L1 pool',
+      sidebarTitle: 'L1 Scheduling',
       sidebarUpdated: 'Updated {time}',
+      settingsTitle: 'L1 Scheduling · Settings',
+      settingsLoginTitle: 'Cluster platform login',
+      settingsChecking: 'Checking…',
+      settingsLoggedIn: 'Signed in',
+      settingsExpired: 'Login expired',
+      settingsUnknown: 'Unknown',
+      settingsCheckFailed: 'Check failed',
+      settingsLoggedInNote: 'The cluster platform session is valid and dashboard data is readable.',
+      settingsExpiredNote: 'The login has expired. Click the button below to open a browser and sign in.',
+      settingsUnknownNote: 'Login status could not be determined; check again later.',
+      settingsOpenBrowser: 'Open browser to sign in',
+      settingsOpening: 'Opening login window…',
+      settingsWaitingTitle: 'Waiting for sign-in',
+      settingsWaiting: 'A browser window is open. Scan the QR code there; it closes automatically and returns to headless mode after sign-in.',
+      settingsRecheck: 'Recheck',
+      settingsApp: 'App',
+      settingsModule: 'Auth module',
+      settingsLoginError: 'Failed to start sign-in: {error}',
+      settingsPollHint: 'This page checks the login status automatically; data recovers on the next refresh after sign-in.',
       sidebarFree: 'Node free',
       sidebarSpecs: 'Schedulable specs',
       sidebarSpecLabel: '{n} GPU',
@@ -563,19 +609,24 @@ window.__ModuleLoader__.load({
 
     const SIDEBAR_CSS = `
 .l1s{box-sizing:border-box;display:flex;flex:0 0 100%;flex-direction:column;gap:6px;width:100%;min-width:0;margin:0;padding:8px 10px 10px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);font-size:11.5px}
-.l1s-head{display:flex;align-items:center;gap:6px;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.l1s-head:focus-visible,.l1s-more:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.l1s-head{display:flex;align-items:center;gap:6px;min-width:0}
+.l1s-headmain{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.l1s-gear{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.l1s-gear:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.l1s-headmain:focus-visible,.l1s-gear:focus-visible,.l1s-pool-row:focus-visible,.l1s-quota:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.l1s-pool-row{box-sizing:border-box;display:flex;align-items:stretch;gap:6px;width:100%;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.l1s-pool-row:hover .l1s-free,.l1s-pool-row:hover .l1s-spec{border-color:var(--dsw-alias-border-l2)}
 .l1s-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}
 .l1s-dot.warn{background:var(--dsw-alias-state-warn-primary)}
 .l1s-dot.err{background:var(--dsw-alias-state-error-primary)}
 .l1s-dot.idle{background:var(--dsw-alias-state-idle-primary)}
 .l1s-title{font-size:11.5px;font-weight:600;white-space:nowrap}
 .l1s-stamp{margin-left:auto;font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap;font-variant-numeric:tabular-nums}
-.l1s-free{display:flex;align-items:baseline;gap:5px;padding:5px 8px;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-1)}
+.l1s-free{box-sizing:border-box;flex:0 0 auto;display:flex;align-items:baseline;gap:4px;padding:5px 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:7px;background:var(--dsw-alias-bg-layer-1)}
 .l1s-free .k{font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
 .l1s-free .v{font-size:19px;line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums;color:var(--dsw-alias-state-success-primary)}
 .l1s-free .u{font-size:10px;color:var(--dsw-alias-label-secondary)}
-.l1s-specs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.l1s-specs{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .l1s-spec{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:4px 2px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base)}
 .l1s-spec .k{font-size:9px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
 .l1s-spec .v{font-size:13px;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums}
@@ -583,7 +634,8 @@ window.__ModuleLoader__.load({
 .l1s-section{display:flex;flex-direction:column;gap:4px;min-width:0}
 .l1s-section-title{font-size:10px;color:var(--dsw-alias-label-secondary)}
 .l1s-quota-list{display:flex;flex-direction:column;gap:5px;max-height:220px;overflow:auto}
-.l1s-quota{display:flex;flex-direction:column;gap:3px;min-width:0;padding:5px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base)}
+.l1s-quota{box-sizing:border-box;display:flex;flex-direction:column;gap:3px;width:100%;min-width:0;padding:5px 6px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.l1s-quota:hover{border-color:var(--dsw-alias-border-l2)}
 .l1s-quota-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-width:0}
 .l1s-quota-name{min-width:0;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .l1s-quota-gpu{flex:0 0 auto;font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary);white-space:nowrap}
@@ -593,8 +645,31 @@ window.__ModuleLoader__.load({
 .l1s-quota-line{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;white-space:nowrap}
 .l1s-quota-line b{color:var(--dsw-alias-label-primary);font-weight:600}
 .l1s-empty{padding:2px 0;font-size:10.5px;color:var(--dsw-alias-label-secondary)}
-.l1s-more{align-self:flex-start;padding:0;border:0;background:transparent;color:var(--dsw-alias-brand-primary);font:inherit;font-size:10.5px;cursor:pointer}
-.l1s-more:hover{text-decoration:underline}
+`
+
+    const SETTINGS_CSS = `
+.l1set{box-sizing:border-box;display:flex;flex-direction:column;gap:10px;max-width:660px;padding:16px 18px 24px;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.55}
+.l1set h2{margin:0;font-size:16px;font-weight:650}
+.l1set-card{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}
+.l1set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.l1set-label{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.l1set-state{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.l1set-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-idle-primary)}
+.l1set-dot.ok,.l1set-state.ok .l1set-dot{background:var(--dsw-alias-state-success-primary)}
+.l1set-state.ok{color:var(--dsw-alias-state-success-primary)}
+.l1set-dot.warn,.l1set-state.warn .l1set-dot{background:var(--dsw-alias-state-warn-primary)}
+.l1set-state.warn{color:var(--dsw-alias-state-warn-primary)}
+.l1set-dot.err,.l1set-state.err .l1set-dot{background:var(--dsw-alias-state-error-primary)}
+.l1set-state.err{color:var(--dsw-alias-state-error-primary)}
+.l1set-note{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.55;overflow-wrap:anywhere}
+.l1set-error{font-size:12px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
+.l1set-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.l1set-btn{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:4px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.l1set-btn:hover{border-color:var(--dsw-alias-brand-primary)}
+.l1set-btn.primary{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
+.l1set-btn[disabled]{opacity:.55;cursor:default}
+.l1set-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.l1set-meta{font-size:11px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 `
 
     // ── small presentational helpers ────────────────────────────────────────
@@ -617,6 +692,21 @@ window.__ModuleLoader__.load({
       h('rect', { x: 3, y: 4, width: 18, height: 6, rx: 1.5 }),
       h('rect', { x: 3, y: 14, width: 7, height: 6, rx: 1.5 }),
       h('rect', { x: 14, y: 14, width: 7, height: 6, rx: 1.5 }))
+    }
+
+    function SettingsIcon() {
+      return h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
+        h('path', {
+          d: 'M8 10.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z',
+          stroke: 'currentColor',
+          strokeWidth: 1.4,
+        }),
+        h('path', {
+          d: 'M13.1 9.6a1.1 1.1 0 0 0 .22 1.21l.04.04a1.33 1.33 0 1 1-1.88 1.88l-.04-.04a1.1 1.1 0 0 0-1.21-.22 1.1 1.1 0 0 0-.67 1.01v.11a1.33 1.33 0 1 1-2.66 0v-.06a1.1 1.1 0 0 0-.72-1.01 1.1 1.1 0 0 0-1.21.22l-.04.04a1.33 1.33 0 1 1-1.88-1.88l.04-.04a1.1 1.1 0 0 0 .22-1.21 1.1 1.1 0 0 0-1.01-.67h-.11a1.33 1.33 0 1 1 0-2.66h.06a1.1 1.1 0 0 0 1.01-.72 1.1 1.1 0 0 0-.22-1.21l-.04-.04a1.33 1.33 0 1 1 1.88-1.88l.04.04a1.1 1.1 0 0 0 1.21.22h.05a1.1 1.1 0 0 0 .67-1.01v-.11a1.33 1.33 0 1 1 2.66 0v.06a1.1 1.1 0 0 0 .67 1.01 1.1 1.1 0 0 0 1.21-.22l.04-.04a1.33 1.33 0 1 1 1.88 1.88l-.04.04a1.1 1.1 0 0 0-.22 1.21v.05a1.1 1.1 0 0 0 1.01.67h.11a1.33 1.33 0 1 1 0 2.66h-.06a1.1 1.1 0 0 0-1.01.67Z',
+          stroke: 'currentColor',
+          strokeWidth: 1.2,
+          strokeLinejoin: 'round',
+        }))
     }
 
     function Metric({ label, value, unit, tone }) {
@@ -1451,7 +1541,16 @@ window.__ModuleLoader__.load({
 
     function MainPanel({ t }) {
       const { snapshot, loading, refreshing, transportError, refresh } = useSnapshot()
-      const [tab, setTab] = useState('overview')
+      const [tab, setTab] = useState(pendingTab)
+
+      useEffect(() => {
+        const onSelect = (event) => {
+          const next = event?.detail?.tab
+          if (next === 'overview' || next === 'quota' || next === 'queue') setTab(next)
+        }
+        window.addEventListener(TAB_EVENT, onSelect)
+        return () => window.removeEventListener(TAB_EVENT, onSelect)
+      }, [])
 
       const auth = snapshot?.auth || null
       const needLogin = auth?.needLogin === true
@@ -1538,7 +1637,10 @@ window.__ModuleLoader__.load({
                       role: 'tab',
                       'aria-selected': tab === value,
                       className: `l1m-tab${tab === value ? ' on' : ''}`,
-                      onClick: () => setTab(value),
+                      onClick: () => {
+                        pendingTab = value
+                        setTab(value)
+                      },
                     }, label))),
                   tab === 'overview'
                     ? h(OverviewTab, { snapshot, t })
@@ -1548,7 +1650,7 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'l1m-foot' }, t('footerNote')))))
     }
 
-    function SidebarStatusCard({ t, onOpen }) {
+    function SidebarStatusCard({ t, onOpenTab, onOpenSettings }) {
       const { snapshot, loading, transportError } = useSnapshot()
       const summary = snapshot?.summary || {}
       const specs = Array.isArray(summary.specs) && summary.specs.length > 0
@@ -1567,48 +1669,60 @@ window.__ModuleLoader__.load({
       const updatedAt = snapshot?.meta?.nodesGeneratedAt || snapshot?.fetchedAt
       const updated = fmtClock(updatedAt)
       const note = failed ? (needLogin ? t('sidebarLogin') : t('sidebarError')) : transportError !== null ? t('sidebarError') : stale ? t('partial') : t('sidebarTitle')
-      const open = () => { if (typeof onOpen === 'function') onOpen() }
+      const openTab = (tab) => { if (typeof onOpenTab === 'function') onOpenTab(tab) }
+      const openSettings = () => { if (typeof onOpenSettings === 'function') onOpenSettings() }
 
       return h('div', { className: 'l1s', role: 'group', 'aria-label': t('sidebarTitle') },
         h('style', null, SIDEBAR_CSS),
-        h('button', { type: 'button', className: 'l1s-head', onClick: open, title: t('sidebarOpenHint') },
-          h('span', { className: `l1s-dot ${dot}`, title: note, 'aria-hidden': 'true' }),
-          h('span', { className: 'l1s-title' }, t('sidebarTitle')),
-          h('span', { className: 'l1s-stamp' }, snapshot?.ok ? t('sidebarUpdated', { time: updated }) : '')),
+        h('div', { className: 'l1s-head' },
+          h('button', { type: 'button', className: 'l1s-headmain', onClick: () => openTab('overview'), title: t('sidebarOpenHint') },
+            h('span', { className: `l1s-dot ${dot}`, title: note, 'aria-hidden': 'true' }),
+            h('span', { className: 'l1s-title' }, t('sidebarTitle')),
+            h('span', { className: 'l1s-stamp' }, snapshot?.ok ? t('sidebarUpdated', { time: updated }) : '')),
+          h('button', { type: 'button', className: 'l1s-gear', onClick: openSettings, title: t('settingsTitle'), 'aria-label': t('settingsTitle') }, h(SettingsIcon))),
         snapshot === null && loading
           ? h('div', { className: 'l1s-empty' }, t('loading'))
           : failed || (snapshot === null && transportError !== null)
             ? h('div', { className: 'l1s-empty' }, needLogin ? t('sidebarLogin') : (snapshot?.error || transportError || t('sidebarError')))
             : h(React.Fragment, null,
-              h('div', { className: 'l1s-free', title: t('sidebarFree') },
+              h('button', {
+                type: 'button',
+                className: 'l1s-pool-row',
+                onClick: () => openTab('overview'),
+                title: t('sidebarOpenHint'),
+                'aria-label': `${t('sidebarOpenHint')} · ${t('sidebarFree')} ${fmtInt(summary.freeGpu)} ${t('unitCard')}`,
+              },
+              h('span', { className: 'l1s-free', title: t('sidebarFree') },
                 h('span', { className: 'k' }, t('sidebarFree')),
                 h('span', { className: 'v' }, fmtInt(summary.freeGpu)),
                 h('span', { className: 'u' }, t('unitCard'))),
-              h('div', { className: 'l1s-specs' },
-                specs.map((spec) => h('div', {
+              h('span', { className: 'l1s-specs' },
+                specs.map((spec) => h('span', {
                   key: spec.size,
                   className: `l1s-spec${spec.count === 0 || spec.count === null || spec.count === undefined ? ' zero' : ''}`,
                   title: `${t('sidebarSpecs')} · ${t('specLabel', { n: spec.size })}`,
                 },
                 h('span', { className: 'k' }, t('sidebarSpecLabel', { n: spec.size })),
-                h('span', { className: 'v' }, spec.count === null || spec.count === undefined ? '—' : fmtInt(spec.count))))),
+                h('span', { className: 'v' }, spec.count === null || spec.count === undefined ? '—' : fmtInt(spec.count)))))),
               h('div', { className: 'l1s-section' },
-                h('div', { className: 'l1s-section-title' }, t('sidebarQuotaTitle')),
                 quotaGroups.length === 0
                   ? h('div', { className: 'l1s-empty' }, t('sidebarNoQuota'))
                   : h('div', { className: 'l1s-quota-list' },
                     quotaGroups.map((group, index) => {
                       const ratio = pct(group.gpuRequest, group.parallelQuota)
-                      return h('div', {
+                      return h('button', {
                         key: group.id || index,
+                        type: 'button',
                         className: 'l1s-quota',
+                        onClick: () => openTab('quota'),
                         title: `${group.name || group.id || ''}${group.project ? ` · ${group.project}` : ''} · ${t('sidebarGpuLabel')} ${fmtInt(group.gpuRequest)} / ${fmtInt(group.parallelQuota)}`,
+                        'aria-label': `${group.name || group.id || ''} · ${t('sidebarGpuLabel')} ${fmtInt(group.gpuRequest)} / ${fmtInt(group.parallelQuota)} · ${t('sidebarRunning')} ${fmtInt(group.running)} · ${t('sidebarPending')} ${fmtInt(group.pending)}`,
                       },
-                      h('div', { className: 'l1s-quota-head' },
+                      h('span', { className: 'l1s-quota-head' },
                         h('span', { className: 'l1s-quota-name' }, group.name || group.id || '—'),
                         h('span', { className: 'l1s-quota-gpu' }, `${fmtInt(group.gpuRequest)} / ${fmtInt(group.parallelQuota)}`)),
-                      h('div', { className: 'l1s-quota-proj' }, group.project || '—'),
-                      h('div', {
+                      h('span', { className: 'l1s-quota-proj' }, group.project || '—'),
+                      h('span', {
                         className: 'l1s-track',
                         role: 'progressbar',
                         'aria-label': `${group.name || group.id || ''} ${t('sidebarGpuLabel')}`,
@@ -1616,13 +1730,128 @@ window.__ModuleLoader__.load({
                         'aria-valuemax': 100,
                         'aria-valuenow': Math.round(ratio),
                       }, h('i', { style: { width: `${ratio}%` } })),
-                      h('div', { className: 'l1s-quota-line' },
+                      h('span', { className: 'l1s-quota-line' },
                         h('span', null, `${t('sidebarRunning')} `, h('b', null, fmtInt(group.running))),
                         h('span', null, `${t('sidebarPending')} `, h('b', null, fmtInt(group.pending)))))
-                    })))),
-        typeof onOpen === 'function'
-          ? h('button', { type: 'button', className: 'l1s-more', onClick: open, title: t('sidebarOpenHint') }, t('sidebarOpen'))
-          : null)
+                    })))))
+    }
+
+    function SettingsPanel({ t }) {
+      const [state, setState] = useState({ data: null, loading: true, error: null })
+      const [busy, setBusy] = useState(false)
+      const [actionError, setActionError] = useState(null)
+      const aliveRef = useRef(true)
+      const stateRef = useRef(state)
+      stateRef.current = state
+
+      const load = useCallback(async () => {
+        try {
+          const response = await fetch(`${ROUTE}/auth`, { cache: 'no-store', headers: { accept: 'application/json' } })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const data = await response.json()
+          if (aliveRef.current) setState({ data, loading: false, error: null })
+        } catch (error) {
+          if (aliveRef.current) setState((previous) => ({ ...previous, loading: false, error: String(error?.message || error) }))
+        }
+      }, [])
+
+      useEffect(() => {
+        aliveRef.current = true
+        let stopped = false
+        let timer = null
+        const tick = async () => {
+          if (stopped) return
+          if (document.visibilityState !== 'hidden') await load()
+          if (stopped) return
+          const ms = stateRef.current?.data?.loginInProgress === true ? 3000 : 8000
+          timer = window.setTimeout(tick, ms)
+        }
+        void tick()
+        const onVisibility = () => { if (document.visibilityState === 'visible') void load() }
+        document.addEventListener('visibilitychange', onVisibility)
+        return () => {
+          stopped = true
+          aliveRef.current = false
+          if (timer !== null) window.clearTimeout(timer)
+          document.removeEventListener('visibilitychange', onVisibility)
+        }
+      }, [load])
+
+      const startLogin = async () => {
+        setBusy(true)
+        setActionError(null)
+        try {
+          const response = await fetch(`${ROUTE}/login`, {
+            method: 'POST',
+            cache: 'no-store',
+            headers: { accept: 'application/json', 'content-type': 'application/json' },
+            body: '{}',
+          })
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const data = await response.json()
+          if (data?.ok === false) throw new Error(data.error || 'unknown')
+          await load()
+        } catch (error) {
+          setActionError(t('settingsLoginError', { error: String(error?.message || error) }))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      const data = state.data
+      const auth = data?.auth || null
+      const inProgress = data?.loginInProgress === true
+      const needLogin = auth?.needLogin === true && auth?.ok !== true
+      const ok = auth?.ok === true
+      const checking = state.loading && data === null
+      const failed = state.error !== null && data === null
+      let tone = 'idle'
+      let label = t('settingsChecking')
+      let note = ''
+      if (failed) {
+        tone = 'err'
+        label = t('settingsCheckFailed')
+        note = state.error
+      } else if (checking) {
+        tone = 'idle'
+        label = t('settingsChecking')
+        note = ''
+      } else if (inProgress) {
+        tone = 'warn'
+        label = t('settingsWaitingTitle')
+        note = t('settingsWaiting')
+      } else if (ok) {
+        tone = 'ok'
+        label = t('settingsLoggedIn')
+        note = t('settingsLoggedInNote')
+      } else if (needLogin) {
+        tone = 'err'
+        label = t('settingsExpired')
+        note = auth?.why || t('settingsExpiredNote')
+      } else {
+        tone = 'warn'
+        label = t('settingsUnknown')
+        note = auth?.why || t('settingsUnknownNote')
+      }
+
+      return h('div', { className: 'l1set' },
+        h('style', null, SETTINGS_CSS),
+        h('h2', null, t('settingsTitle')),
+        h('div', { className: 'l1set-card' },
+          h('div', { className: 'l1set-row' },
+            h('span', { className: 'l1set-label' }, t('settingsLoginTitle')),
+            h('span', { className: `l1set-state ${tone}` }, h('i', { className: `l1set-dot ${tone}`, 'aria-hidden': 'true' }), label)),
+          note ? h('div', { className: 'l1set-note' }, note) : null,
+          actionError !== null ? h('div', { className: 'l1set-error' }, actionError) : null,
+          h('div', { className: 'l1set-actions' },
+            needLogin && !inProgress
+              ? h('button', { type: 'button', className: 'l1set-btn primary', disabled: busy, onClick: startLogin },
+                busy ? t('settingsOpening') : t('settingsOpenBrowser'))
+              : null,
+            h('button', { type: 'button', className: 'l1set-btn', disabled: busy, onClick: () => { void load() } }, t('settingsRecheck')))),
+        h('div', { className: 'l1set-meta' }, `${t('settingsApp')}: ${data?.app || 'cluster'} · portalx.pjlab.org.cn`),
+        h('div', { className: 'l1set-meta' }, `${t('settingsModule')}: ${data?.campusAuthModule || '—'}`),
+        h('div', { className: 'l1set-meta' }, t('settingsPollHint')))
     }
 
     return {
@@ -1633,6 +1862,31 @@ window.__ModuleLoader__.load({
         const openPanel = () => {
           const layout = ctx.get('layout')
           if (layout !== undefined && typeof layout.selectPanel === 'function') layout.selectPanel(PANEL_ID)
+        }
+        const openTab = (tab) => {
+          requestTab(tab)
+          openPanel()
+        }
+        const openSettings = () => {
+          try {
+            const navigation = ctx.get('pluginNavigation')
+            if (navigation !== undefined && navigation !== null && typeof navigation.openBundle === 'function') {
+              navigation.openBundle(PACKAGE_NAME)
+              return
+            }
+          } catch {}
+          try {
+            const layout = ctx.get('layout')
+            if (layout !== undefined && typeof layout.selectPanel === 'function') layout.selectPanel('plugins')
+          } catch {}
+        }
+        const PluginSettingsEntry = (props) => {
+          const subject = props?.subject
+          if (subject === null || typeof subject !== 'object' || subject.kind !== 'bundle' ||
+              subject.pkg === null || typeof subject.pkg !== 'object' || subject.pkg.name !== PACKAGE_NAME) {
+            return null
+          }
+          return h(SettingsPanel, { ...props, t })
         }
         ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
@@ -1653,7 +1907,13 @@ window.__ModuleLoader__.load({
           label: () => t('sidebarTitle'),
         }, (owner) => owner?.wide === false
           ? null
-          : h(SidebarStatusCard, { t, onOpen: openPanel }))), 'l1-monitor: sidebar status card')
+          : h(SidebarStatusCard, { t, onOpenTab: openTab, onOpenSettings: openSettings }))), 'l1-monitor: sidebar status card')
+        ctx.effect(() => ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register({
+          name: 'plugins.bundle.settings',
+          id: PANEL_ID,
+          order: 80,
+          locale: NS,
+        }, PluginSettingsEntry)), 'l1-monitor: settings page')
       },
     }
   },

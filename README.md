@@ -10,12 +10,20 @@
 
 ### 左侧栏状态卡
 
-左侧栏（OSS 用量与模型负载之间）新增紧凑的「L1 共享池」卡片（侧栏收起成窄条时不显示）：
+左侧栏（OSS 用量与模型负载之间）新增紧凑的「L1 调度观测」卡片（侧栏收起成窄条时不显示）：
 
-- 节点剩余卡数
-- 4 个可调度规格（1 / 2 / 4 / 8 卡）数量
-- 当前账号每个可见配额组的 GPU 申请 / 并发额度、运行中与排队中任务数
-- 点标题或「打开完整面板」进入主面板；数据与主面板共用同一份 `/dsh-l1-monitor/state` 快照，默认每 10 秒刷新
+- 标题行最右是设置图标，点击跳到本插件的设置页
+- 第一行（节点剩余卡数 + 4 个可调度规格）合并为一行，点击跳到主面板的「共享池概况」标签页
+- 当前账号每个可见配额组的卡片：GPU 申请 / 并发额度、运行中与排队中任务数，点击跳到主面板的「配额组资源」标签页
+- 数据与主面板共用同一份 `/dsh-l1-monitor/state` 快照，默认每 10 秒刷新
+
+### 设置页
+
+`插件 → L1 资源池监控 → 设置`（或侧栏卡片右上角的设置图标）：
+
+- 展示当前集群平台登录状态（已登录 / 登录已失效 / 无法确定 / 检测失败）
+- 登录失效时显示「打开浏览器登录」按钮；Host 经 `campus-auth` 打开有头浏览器等待扫码，完成后自动关闭并回到无头模式
+- 自动轮询登录状态，也可手动「重新检测」
 
 ### 共享池概况
 
@@ -76,7 +84,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.5
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.6
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -106,6 +114,8 @@ dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha
 - `GET /dsh-l1-monitor/state[?force=1]`：只读快照（压缩节点、汇总、配额组、等待/事件；不含完整队列列表）
 - `GET /dsh-l1-monitor/queue?phase=running|pending&q=&group=&page=&pageSize=`：按需分页读取任务队列
 - `GET /dsh-l1-monitor/node?id=<node id>`：按需读取节点详情（含槽位工作负载）
+- `GET /dsh-l1-monitor/auth`：当前集群平台登录态（通过 `campus-auth` 探针检测）
+- `POST /dsh-l1-monitor/login`：后台打开有头浏览器等待扫码登录（幂等，登录进行中会复用）
 - `GET /dsh-l1-monitor/health`：配置摘要
 
 ## 开发与验证
@@ -119,6 +129,7 @@ node tests/host.test.mjs
 
 ## 版本
 
+- `0.1.0-alpha.6`：侧栏卡片改为「L1 调度观测」标题 + 设置图标；节点剩余与可调度规格合并为一行并可点击进入共享池概况；配额组卡片可点击进入配额组资源页；去掉「我的配额组」标题与「打开完整面板」；新增插件设置页（登录状态展示、一键打开浏览器登录）与 `/auth`、`/login` 接口。
 - `0.1.0-alpha.5`：修复左侧栏 L1 共享池卡片未撑满侧栏、比其他侧栏卡片窄的问题（补 `width:100%; flex:0 0 100%; box-sizing:border-box`）。
 - `0.1.0-alpha.4`：左侧栏新增「L1 共享池」状态卡（节点剩余、可调度规格、当前账号配额组的 GPU 申请/并发额度与运行/排队任务数）。
 - `0.1.0-alpha.3`：上游 nodes/queue 的 `status=partial` 是固定源状态（performance/quota section 默认关闭），不再据此显示「局部可用」横幅；只有接口失败或回退旧数据时才提示。
