@@ -206,6 +206,7 @@ window.__ModuleLoader__.load({
       settingsLoginError: '启动登录失败：{error}',
       settingsPollHint: '本页会自动检测登录状态；登录成功后数据面板会在下一轮刷新恢复。',
       sidebarFree: '节点剩余',
+      sidebarFreeShort: '剩余',
       sidebarSpecs: '可调度规格',
       sidebarSpecLabel: '{n} 卡',
       sidebarQuotaTitle: '我的配额组',
@@ -396,6 +397,7 @@ window.__ModuleLoader__.load({
       settingsLoginError: 'Failed to start sign-in: {error}',
       settingsPollHint: 'This page checks the login status automatically; data recovers on the next refresh after sign-in.',
       sidebarFree: 'Node free',
+      sidebarFreeShort: 'Free',
       sidebarSpecs: 'Schedulable specs',
       sidebarSpecLabel: '{n} GPU',
       sidebarQuotaTitle: 'My quota groups',
@@ -647,11 +649,12 @@ window.__ModuleLoader__.load({
     const SIDEBAR_CSS = `
 .l1s{box-sizing:border-box;display:flex;flex:0 0 100%;flex-direction:column;gap:6px;width:100%;min-width:0;margin:0;padding:8px 10px 10px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);font-size:11.5px}
 .l1s-head{display:flex;align-items:center;gap:6px;min-width:0}
-.l1s-headmain{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.l1s-headmain{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
 .l1s-gear{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .l1s-gear:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
-.l1s-headmain:focus-visible,.l1s-gear:focus-visible,.l1s-pool-row:focus-visible,.l1s-quota:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.l1s-pool-row{box-sizing:border-box;display:flex;align-items:stretch;gap:6px;width:100%;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.l1s-gear:focus-visible,.l1s-pool-row:focus-visible,.l1s-quota:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.l1s-pool-row{box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:4px 6px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.l1s-pool-row:hover{background:var(--dsw-alias-bg-layer-2)}
 .l1s-pool-row:hover .l1s-spec{border-color:var(--dsw-alias-border-l2)}
 .l1s-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}
 .l1s-dot.warn{background:var(--dsw-alias-state-warn-primary)}
@@ -659,7 +662,7 @@ window.__ModuleLoader__.load({
 .l1s-dot.idle{background:var(--dsw-alias-state-idle-primary)}
 .l1s-title{font-size:11.5px;font-weight:600;white-space:nowrap}
 .l1s-stamp{margin-left:auto;font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap;font-variant-numeric:tabular-nums}
-.l1s-free{box-sizing:border-box;flex:0 0 auto;display:flex;align-items:baseline;gap:4px;padding:0;border:0;border-radius:0;background:transparent}
+.l1s-free{box-sizing:border-box;flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:0;border:0;border-radius:0;background:transparent}
 .l1s-free .k{font-size:10px;color:var(--dsw-alias-label-secondary);white-space:nowrap}
 .l1s-free .v{font-size:19px;line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums;color:var(--dsw-alias-state-success-primary)}
 .l1s-free .u{font-size:10px;color:var(--dsw-alias-label-secondary)}
@@ -1911,7 +1914,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'l1s', role: 'group', 'aria-label': t('sidebarTitle') },
         h('style', null, SIDEBAR_CSS),
         h('div', { className: 'l1s-head' },
-          h('button', { type: 'button', className: 'l1s-headmain', onClick: () => openTab('overview'), title: t('sidebarOpenHint') },
+          h('div', { className: 'l1s-headmain' },
             h('span', { className: `l1s-dot ${dot}`, title: note, 'aria-hidden': 'true' }),
             h('span', { className: 'l1s-title' }, t('sidebarTitle')),
             h('span', { className: 'l1s-stamp' }, snapshot?.ok ? t('sidebarUpdated', { time: updated }) : '')),
@@ -1926,10 +1929,10 @@ window.__ModuleLoader__.load({
                 className: 'l1s-pool-row',
                 onClick: () => openTab('overview'),
                 title: t('sidebarOpenHint'),
-                'aria-label': `${t('sidebarOpenHint')} · ${t('sidebarFree')} ${fmtInt(summary.freeGpu)} ${t('unitCard')}`,
+                'aria-label': `${t('sidebarOpenHint')} · ${t('sidebarFreeShort')} ${fmtInt(summary.freeGpu)} ${t('unitCard')}`,
               },
               h('span', { className: 'l1s-free', title: t('sidebarFree') },
-                h('span', { className: 'k' }, t('sidebarFree')),
+                h('span', { className: 'k' }, t('sidebarFreeShort')),
                 h('span', { className: 'v' }, fmtInt(summary.freeGpu)),
                 h('span', { className: 'u' }, t('unitCard'))),
               h('span', { className: 'l1s-specs' },
