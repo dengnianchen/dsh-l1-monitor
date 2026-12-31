@@ -14,6 +14,9 @@
 #       baseUrl: https://portalx.pjlab.org.cn/computility/gpu-dashboard
 #       app: cluster          # campus-auth 配置里的 app 名
 #       campusAuthModule: ~/.local/lib/campus-auth/index.mjs
+#       dataDir: ~/.dsh/l1-monitor   # 本地镜像目录（默认 <DSH_HOME>/l1-monitor）
+#       watchdogMs: 150000     # 60000–600000，兜底采集阈值
+#       historyRetentionDays: 14
 - insert:
     - id: l1-monitor
       name: '@dyapple/dsh-l1-monitor'

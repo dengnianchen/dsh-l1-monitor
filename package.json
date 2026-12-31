@@ -1,6 +1,6 @@
 {
   "name": "@dyapple/dsh-l1-monitor",
-  "version": "0.1.0-alpha.8",
+  "version": "0.1.0-alpha.9",
   "description": "L1 资源池实时监控：在左侧栏增加「L1 调度观测」主面板，复刻 portalx GPU 看板的共享池概况、配额组资源与任务队列（指标卡、CPU/内存供需、可调度规格、节点卡片/列表/详情）；Host 通过本机共享 campus-auth 复用 portalx 登录态，只读，不接触凭据。",
   "type": "module",
   "main": "index.js",
@@ -15,6 +15,8 @@
   "files": [
     "index.js",
     "client.js",
+    "lib",
+    "bin",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
@@ -27,7 +29,7 @@
     "dsh": ">=0.4.0-rc.1 <0.5.0-0"
   },
   "scripts": {
-    "check": "node --check index.js && node --check client.js",
+    "check": "node --check index.js && node --check client.js && node --check lib/snapshot.mjs && node --check lib/collect.mjs && node --check bin/collect.mjs",
     "test": "node tests/host.test.mjs"
   },
   "keywords": [

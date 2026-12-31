@@ -30,6 +30,7 @@
 - 四项指标：**节点可分配 / GPU 申请量 / 节点剩余 / 未调度 Pod 申请**
 - **CPU 与内存供需** 表：CPU / 核、内存 / GiB 的池内空闲与排队申请（节点理论供给源未提供时显示 `—`）
 - **可调度规格**：1 / 2 / 4 / 8 卡规格数量（来自 task-queue 的调度侧口径，不是空闲卡简单换算）
+- **历史趋势**（节点卡片上方）：折线图展示节点剩余卡数与 4 个可调度规格的历史，支持 12 小时 / 24 小时 / 48 小时 / 一周窗口切换；悬停显示该时刻的剩余与 1/2/4/8 卡规格数量。数据来自本地 `history.jsonl`
 - **全局 GPU 俯视图**：
   - 节点卡片 / 列表两种视图
   - 搜索节点、工作负载、配额组；筛选 `全部节点`、`Ready · 剩余至少 4 卡`、`Ready · 剩余至少 8 卡`、`Ready`、`NotReady`、`状态未知`、`有污点`
@@ -48,7 +49,33 @@
 - 子页签：**运行中 / 排队中 / 已调度等待统计 / 近期调度**
 - 工作负载搜索、按配额组过滤、分页（20 条/页）
 
-## 数据来源（均为只读 GET）
+## 后台采集与本地记录
+
+参考 `dsh-inkstone-usage` 的架构：一个后台采集器持续写入本地镜像，插件 Host 只读本地记录，不再自己轮询 portalx。
+
+```
+portalx 看板接口 ──(campus-auth / CDP)──► bin/collect.mjs
+                                            ├─► snapshot.json   最近一次成功快照（节点/配额组/队列…）
+                                            ├─► status.json     最近一次采集结果、登录态、耗时
+                                            └─► history.jsonl   每次采样：剩余卡数 + 4 规格 + 配额组
+插件 Host / 客户端 / 侧栏卡片 ──读──► 以上本地文件
+```
+
+- **定时**：默认由系统 cron 每分钟跑一次 `bin/collect.mjs`；安装/更新 crontab：
+
+  ```sh
+  sh /path/to/@dyapple/dsh-l1-monitor/bin/install-cron.sh
+  sh .../bin/install-cron.sh --print    # 只看会写入的 cron 行
+  sh .../bin/install-cron.sh --remove   # 移除
+  ```
+
+  手工跑一次：`node .../bin/collect.mjs`。每行 crontab 带 `# dsh-l1-monitor` 标记，重复安装会替换而不是叠加。
+- **兜底**：如果忘了装 cron 或 cron 坏了，镜像超过 `watchdogMs`（默认 150 秒）没有更新时，Host 会用同一个采集库在文件锁保护下兜底采集一次；多个 DSH 实例只会有一个真正去拉。
+- **数据目录**：默认 `<DSH_HOME>/l1-monitor`（`DSH_HOME` 未设置时为 `~/.dsh/l1-monitor`），可用 `dataDir` 覆盖。
+- **历史**：每条 record 记录时间 `t`、`free`（节点剩余卡数）、`specs`（1/2/4/8 规格数量）、`quota`（每个配额组的 GPU 申请/并发额度、运行中/排队中任务数）。默认采样间隔 1 分钟，`historyRetentionDays` 默认 14 天；历史文件过大时自动裁剪。
+- **插件 Host 只在 `/login` 和兜底采集时接触 campus-auth**；常规数据展示全部来自本地文件。
+
+## 数据来源（均为只读 GET，由后台采集器调用）
 
 基础地址 `https://portalx.pjlab.org.cn/computility/gpu-dashboard`：
 
@@ -60,6 +87,8 @@
 | `/api/v1/observability/quota-groups` | 配额组资源页 |
 | `/api/v1/observability/events` | 近期调度 |
 | `/api/v1/session` | 当前用户显示 |
+
+Host 不再直接请求这些接口；`bin/collect.mjs` 每分钟采集一次并写入本地镜像，插件各视图读取本地快照与历史。
 
 注意两个口径差异：
 
@@ -77,14 +106,14 @@ campus-auth status --all-apps
 campus-auth login --app cluster    # 首次或登录失效时扫码
 ```
 
-`campus-auth` 维护专用 Chrome profile + CDP 浏览器，Host 通过它在已登录页面上下文里调用 portalx 接口；本插件不读取/导出 cookie。
+`campus-auth` 维护专用 Chrome profile + CDP 浏览器；后台采集器通过它在已登录页面上下文里调用 portalx 接口，本插件不读取/导出 cookie。
 
 登录失效时面板会显示「集群平台登录失效」，并提示执行上面的 login 命令；登录后点「刷新」即可。
 
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.8
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.9
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -97,38 +126,47 @@ dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha
 - id: l1-monitor
   name: '@dyapple/dsh-l1-monitor'
   config:
-    refreshMs: 10000        # 2000–120000，默认 10000
-    timeoutMs: 25000        # 2000–60000，默认 25000
+    refreshMs: 10000        # 2000–120000，默认 10000（浏览器端读本地快照的轮询间隔）
+    timeoutMs: 25000        # 2000–60000，默认 25000（采集器单次调用 portalx 的超时）
     baseUrl: https://portalx.pjlab.org.cn/computility/gpu-dashboard
     app: cluster            # campus-auth 配置里的 app 名
     campusAuthModule: ~/.local/lib/campus-auth/index.mjs
+    dataDir: ~/.dsh/l1-monitor   # 本地镜像目录，默认 <DSH_HOME>/l1-monitor
+    watchdogMs: 150000      # 60000–600000，兜底采集阈值，默认 150000
+    historyRetentionDays: 14 # 1–60，历史保留天数
 ```
 
-- `refreshMs`：浏览器轮询与 Host 快照缓存 TTL；面板隐藏时浏览器停止轮询
-- `timeoutMs`：Host 单次调用 portalx 接口的超时
+- `refreshMs`：浏览器读取本地快照的轮询间隔；面板隐藏时浏览器停止轮询
+- `timeoutMs`：采集器单次调用 portalx 接口的超时
 - `app`：`campus-auth` 配置里的应用名（默认 `cluster`）
 - `campusAuthModule`：共享鉴权模块路径，支持 `~`
+- `dataDir`：本地镜像目录；后台采集器与 Host 必须指向同一个目录（cron 通过 `DSH_HOME` 解析默认值）
+- `watchdogMs`：Host 兜底采集阈值（镜像超过该时间未更新时由 Host 补一次）
+- `historyRetentionDays`：历史记录保留天数（默认 14，覆盖一周窗口）
 
 ## Host 路由
 
-- `GET /dsh-l1-monitor/state[?force=1]`：只读快照（压缩节点、汇总、配额组、等待/事件；不含完整队列列表）
-- `GET /dsh-l1-monitor/queue?phase=running|pending&q=&group=&page=&pageSize=`：按需分页读取任务队列
-- `GET /dsh-l1-monitor/node?id=<node id>`：按需读取节点详情（含槽位工作负载）
-- `GET /dsh-l1-monitor/auth`：当前集群平台登录态（通过 `campus-auth` 探针检测）
-- `POST /dsh-l1-monitor/login`：后台打开有头浏览器等待扫码登录（幂等，登录进行中会复用）
-- `GET /dsh-l1-monitor/health`：配置摘要
+- `GET /dsh-l1-monitor/state[?force=1]`：从本地镜像读取的只读快照（压缩节点、汇总、配额组、等待/事件；不含完整队列列表）
+- `GET /dsh-l1-monitor/history?window=12h|24h|48h|7d`：本地历史折线图序列（按窗口过滤并降采样）
+- `GET /dsh-l1-monitor/queue?phase=running|pending&q=&group=&page=&pageSize=`：按需分页读取本地快照里的任务队列
+- `GET /dsh-l1-monitor/node?id=<node id>`：按需读取本地快照里的节点详情（含槽位工作负载）
+- `GET /dsh-l1-monitor/auth`：从本地 `status.json` 读取当前登录态（无记录时先触发一次兜底采集）
+- `POST /dsh-l1-monitor/login`：后台打开有头浏览器等待扫码登录；成功后触发一次采集刷新本地镜像
+- `GET /dsh-l1-monitor/health`：配置与采集状态摘要
 
 ## 开发与验证
 
 ```sh
-node --check index.js && node --check client.js
+node --check index.js && node --check client.js && node --check lib/snapshot.mjs && node --check lib/collect.mjs && node --check bin/collect.mjs
 node tests/host.test.mjs
+node bin/collect.mjs --json            # 手工跑一次后台采集
 ```
 
 开发期只装进 3098 沙箱；通过沙箱验证后再按双轨流程发版，主 DSH 只安装 GitHub tag。
 
 ## 版本
 
+- `0.1.0-alpha.9`：新增后台采集器（`bin/collect.mjs`，cron 每分钟）与本地镜像 `snapshot.json / status.json / history.jsonl`；Host 改为只读本地记录（cron 缺失时兜底采集）；主面板新增历史折线图（节点剩余 + 4 可调度规格，12h/24h/48h/一周窗口，悬停提示）。
 - `0.1.0-alpha.8`：去掉侧栏「节点剩余」块的圆角外框与背景，直接以文字展示。
 - `0.1.0-alpha.7`：设置页去掉「L1 调度观测 · 设置」标题行与卡片边框/背景，改为全宽布局。
 - `0.1.0-alpha.6`：侧栏卡片改为「L1 调度观测」标题 + 设置图标；节点剩余与可调度规格合并为一行并可点击进入共享池概况；配额组卡片可点击进入配额组资源页；去掉「我的配额组」标题与「打开完整面板」；新增插件设置页（登录状态展示、一键打开浏览器登录）与 `/auth`、`/login` 接口。
