@@ -113,7 +113,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.9
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.10
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -166,6 +166,7 @@ node bin/collect.mjs --json            # 手工跑一次后台采集
 
 ## 版本
 
+- `0.1.0-alpha.10`：侧栏卡片「节点剩余」改为「剩余」并垂直居中，整行 hover 背景圆角；标题栏改为不可点击（仍保留设置图标）。
 - `0.1.0-alpha.9`：新增后台采集器（`bin/collect.mjs`，cron 每分钟）与本地镜像 `snapshot.json / status.json / history.jsonl`；Host 改为只读本地记录（cron 缺失时兜底采集）；主面板新增历史折线图（节点剩余 + 4 可调度规格，12h/24h/48h/一周窗口，悬停提示）。
 - `0.1.0-alpha.8`：去掉侧栏「节点剩余」块的圆角外框与背景，直接以文字展示。
 - `0.1.0-alpha.7`：设置页去掉「L1 调度观测 · 设置」标题行与卡片边框/背景，改为全宽布局。
