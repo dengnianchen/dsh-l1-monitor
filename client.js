@@ -562,7 +562,7 @@ window.__ModuleLoader__.load({
 `
 
     const SIDEBAR_CSS = `
-.l1s{display:flex;flex-direction:column;gap:6px;min-width:0;padding:8px 10px 10px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);font-size:11.5px}
+.l1s{box-sizing:border-box;display:flex;flex:0 0 100%;flex-direction:column;gap:6px;width:100%;min-width:0;margin:0;padding:8px 10px 10px;border-top:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-primary);font-size:11.5px}
 .l1s-head{display:flex;align-items:center;gap:6px;min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .l1s-head:focus-visible,.l1s-more:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .l1s-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}

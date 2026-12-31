@@ -76,7 +76,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.4
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.5
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -119,6 +119,7 @@ node tests/host.test.mjs
 
 ## 版本
 
+- `0.1.0-alpha.5`：修复左侧栏 L1 共享池卡片未撑满侧栏、比其他侧栏卡片窄的问题（补 `width:100%; flex:0 0 100%; box-sizing:border-box`）。
 - `0.1.0-alpha.4`：左侧栏新增「L1 共享池」状态卡（节点剩余、可调度规格、当前账号配额组的 GPU 申请/并发额度与运行/排队任务数）。
 - `0.1.0-alpha.3`：上游 nodes/queue 的 `status=partial` 是固定源状态（performance/quota section 默认关闭），不再据此显示「局部可用」横幅；只有接口失败或回退旧数据时才提示。
 - `0.1.0-alpha.2`：修复状态快照丢失配额组摘要导致高亮/搜索失效；配额组改为真正高亮不过滤；补局部可用提示、节点详情加载/错误态、抽屉焦点管理与无障碍标签；可读性细节。
