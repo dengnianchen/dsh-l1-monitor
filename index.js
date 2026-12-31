@@ -431,8 +431,54 @@ export function apply(ctx, rawConfig) {
 
   let cached = null
   let inflight = null
+  let loginTask = null
+  let loginStartedAt = null
+
+  async function startLogin() {
+    if (loginTask !== null) return { ok: true, started: false, running: true }
+    const mod = await loadAuthModule()
+    loginStartedAt = Date.now()
+    loginTask = (async () => {
+      try {
+        const result = await mod.login({ app: config.app, timeoutMs: 10 * 60 * 1000 })
+        log(result?.ok ? 'login succeeded' : 'login failed or timed out')
+        return result
+      } catch (error) {
+        log(`login failed: ${error?.message ?? error}`)
+        return { ok: false, error: String(error?.message ?? error) }
+      } finally {
+        loginTask = null
+        loginStartedAt = null
+        cached = null
+      }
+    })()
+    return { ok: true, started: true, running: false }
+  }
 
   async function getSnapshot(force) {
+    // 登录窗口打开期间不访问页面（会打断扫码或弹出多余标签页），直接使用旧数据/等待提示。
+    if (loginTask !== null) {
+      const auth = { ok: false, needLogin: true, why: '正在等待登录', pending: true }
+      if (cached !== null && cached.data?.ok) {
+        return {
+          ...cached.data,
+          ok: true,
+          stale: true,
+          error: '正在等待登录',
+          auth,
+          fetchedAt: Date.now(),
+          loginInProgress: true,
+        }
+      }
+      return {
+        ok: false,
+        error: '正在等待登录',
+        auth,
+        fetchedAt: Date.now(),
+        refreshMs: config.refreshMs,
+        loginInProgress: true,
+      }
+    }
     if (!force && cached !== null && Date.now() - cached.at < config.refreshMs) return cached.data
     if (inflight !== null) return inflight
     inflight = (async () => {
@@ -532,6 +578,46 @@ export function apply(ctx, rawConfig) {
         fetchedAt: snapshot.fetchedAt,
         refreshMs: snapshot.refreshMs,
       })
+      return
+    }
+    if (action === 'auth' && req.method === 'GET') {
+      let auth
+      if (loginTask !== null) {
+        auth = { ok: false, needLogin: true, pending: true, why: '正在等待登录' }
+      } else {
+        try {
+          const mod = await loadAuthModule()
+          const probe = await mod.probeSession({ app: config.app })
+          auth = {
+            ok: probe.ok === true,
+            needLogin: probe.needLogin === true,
+            pending: probe.pending === true,
+            why: probe.why || '',
+            code: probe.code ?? null,
+            status: probe.status ?? null,
+          }
+        } catch (error) {
+          auth = { ok: false, needLogin: null, why: String(error?.message ?? error) }
+        }
+      }
+      sendJson(res, 200, {
+        ok: true,
+        auth,
+        loginInProgress: loginTask !== null,
+        loginStartedAt,
+        app: config.app,
+        campusAuthModule: config.campusAuthModule,
+        fetchedAt: Date.now(),
+      })
+      return
+    }
+    if (action === 'login' && req.method === 'POST') {
+      try {
+        const result = await startLogin()
+        sendJson(res, 200, { ok: true, ...result })
+      } catch (error) {
+        sendJson(res, 200, { ok: false, error: String(error?.message ?? error) })
+      }
       return
     }
     if (action === 'node' && req.method === 'GET') {
