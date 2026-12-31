@@ -193,8 +193,19 @@ function compactEvent(event) {
 }
 
 function slimNodeForState(node) {
+  const quotas = new Set()
+  const terms = new Set()
+  for (const slot of node.slots) {
+    if (slot.q) quotas.add(slot.q)
+    if (slot.w) terms.add(slot.w)
+    if (slot.ns) terms.add(slot.ns)
+    if (slot.pr) terms.add(slot.pr)
+  }
   return {
     ...node,
+    // 卡片/筛选/搜索只需要配额组与名称摘要；槽位工作负载全文由 /node 按需加载
+    quotas: [...quotas],
+    searchText: [...terms].join(' '),
     slots: node.slots.map((slot) => ({
       i: slot.i,
       st: slot.st,
@@ -204,7 +215,7 @@ function slimNodeForState(node) {
 }
 
 /** The browser polls this lighter shape; full slot details are loaded per node. */
-function publicState(full) {
+export function publicState(full) {
   const queue = { ...full.queue }
   delete queue.workloads
   return {

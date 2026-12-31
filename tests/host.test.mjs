@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { buildSnapshot, compactNode, nodeShortName, resolveConfig } from '../index.js'
+import { buildSnapshot, compactNode, nodeShortName, publicState, resolveConfig } from '../index.js'
 
 assert.equal(nodeShortName('gpu-l-lg-cmc-h-h200-0011.host.h.pjlab.org.cn'), 'l-lg · 0011')
 assert.equal(nodeShortName('gpu-lg-cmc-h-h200-0802.host.h.pjlab.org.cn'), 'lg · 0802')
@@ -58,7 +58,16 @@ const snapshot = buildSnapshot({
       sourceFreeGpu: 5,
       requestedCpuMillicores: 120000,
       requestedMemoryBytes: 2 ** 40,
-      visual: { cpuMillicoresCapacity: 186000, memoryBytesCapacity: 2 ** 41, slots: [], taints: [], ended: false },
+      visual: {
+        cpuMillicoresCapacity: 186000,
+        memoryBytesCapacity: 2 ** 41,
+        slots: [
+          { index: 0, state: 'used', workload: 'job-a', pod: 'job-a-0', namespace: 'ns-a', project: 'proj-a', quotaName: 'quota-a', recent: false },
+          { index: 1, state: 'free', workload: '', pod: '', namespace: '', project: '', quotaName: '', recent: false },
+        ],
+        taints: [],
+        ended: false,
+      },
     }],
   },
   taskQueue: {
@@ -100,4 +109,11 @@ assert.equal(snapshot.queue.events.length, 1)
 assert.equal(snapshot.quotaGroups[0].budgetUsed, 25)
 assert.equal(snapshot.quotaGroups[0].parallelQuota, 8)
 assert.equal(snapshot.nodes[0].name, 'l-lg · 0011')
+
+const pub = publicState(snapshot)
+assert.deepEqual(pub.nodes[0].quotas, ['quota-a'])
+assert.ok(pub.nodes[0].searchText.includes('job-a'))
+assert.ok(pub.nodes[0].searchText.includes('ns-a'))
+assert.deepEqual(pub.nodes[0].slots, [{ i: 0, st: 'used' }, { i: 1, st: 'free' }])
+assert.equal(pub.queue.workloads, undefined)
 console.log('host tests passed')
