@@ -118,6 +118,7 @@ window.__ModuleLoader__.load({
       quotaSearch: '搜索配额组 / 项目',
       quotaExpand: '展开队列',
       quotaCollapse: '收起队列',
+      quotaReplicas: '副本 {n}',
       quotaEmpty: '没有可见的配额组资源',
       qName: '配额组 / 项目',
       qBudget: '卡时消耗 / 总额度',
@@ -311,6 +312,7 @@ window.__ModuleLoader__.load({
       quotaSearch: 'Search quota group / project',
       quotaExpand: 'Expand queue',
       quotaCollapse: 'Collapse queue',
+      quotaReplicas: '{n} replicas',
       quotaEmpty: 'No visible quota resources',
       qName: 'Quota group / project',
       qBudget: 'Card-hours used / total',
@@ -628,10 +630,21 @@ window.__ModuleLoader__.load({
 .l1m-quota-toggle:hover{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
 .l1m-quota-toggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .l1m-quota-row.open td{background:var(--dsw-alias-bg-layer-2)}
-.l1m-quota-detail td{padding:0 8px 10px 28px;background:var(--dsw-alias-bg-layer-2)}
-.l1m-quota-queue{padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base)}
-.l1m-quota-queue-tabs{margin-bottom:8px}
-.l1m-quota-queue .l1m-table{font-size:11.5px}
+.l1m-quota-detail td{padding:0 8px 12px 26px;background:var(--dsw-alias-bg-layer-2)}
+.l1m-quota-queue{padding:2px 0 0}
+.l1m-quota-queue-tabs{margin-bottom:6px}
+.l1m-quota-queue .l1m-subtab{padding:3px 9px;font-size:11px}
+.l1m-quota-queue-table .l1m-table{font-size:11.5px}
+.l1m-quota-queue-table .l1m-table th{padding:4px 8px}
+.l1m-quota-queue-table .l1m-table td{padding:5px 8px;vertical-align:middle}
+.l1m-quota-queue-table tbody tr:hover td{background:var(--dsw-alias-bg-layer-3)}
+.l1m-quota-wl-name{font-size:11.5px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.l1m-quota-sub{font-size:10px}
+.l1m-quota-gpu{font-weight:600;font-variant-numeric:tabular-nums}
+.l1m-quota-reason{display:flex;align-items:center;gap:6px;min-width:0;max-width:360px}
+.l1m-quota-reason .l1m-badge{flex:0 0 auto}
+.l1m-quota-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-secondary)}
+.l1m-quota-time{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
 .l1m-quota-bar{display:flex;align-items:center;gap:6px}
 .l1m-quota-bar .l1m-track{flex:1 1 auto;min-width:50px}
 .l1m-row-title{font-weight:600;overflow-wrap:anywhere}
@@ -1559,6 +1572,47 @@ window.__ModuleLoader__.load({
 
     // ── quota groups tab ────────────────────────────────────────────────────
 
+    function QuotaWorkloadTable({ data, phase, t }) {
+      const items = data?.items || []
+      if (items.length === 0) return h('div', { className: 'l1m-empty' }, t('noWorkloads'))
+      return h('div', { className: 'l1m-table-wrap l1m-quota-queue-table' },
+        h('table', { className: 'l1m-table' },
+          h('thead', null, h('tr', null,
+            h('th', null, t('colWorkload')),
+            h('th', null, t('colRequest')),
+            phase === 'pending' ? h('th', null, t('colReason')) : h('th', null, t('colNodes')),
+            h('th', null, t('colTime')),
+            h('th', null, t('colSubmitter')))),
+          h('tbody', null,
+            items.map((workload, index) => h('tr', { key: `${workload.name}:${index}` },
+              h('td', null,
+                h('div', { className: 'l1m-mono l1m-quota-wl-name', title: workload.name }, workload.name || '—'),
+                h('div', { className: 'l1m-muted l1m-quota-sub' }, workload.type || '—')),
+              h('td', {
+                title: [
+                  workload.gpuPerReplica !== null && workload.gpuPerReplica !== undefined
+                    ? t('perReplica', { gpu: fmtInt(workload.gpuPerReplica) })
+                    : null,
+                  t('cpuMemLine', { cpu: workload.cpu || '—', memory: workload.memory || '—' }),
+                ].filter(Boolean).join(' · '),
+              },
+              h('span', { className: 'l1m-quota-gpu' }, `${fmtInt(workload.totalGpu)} ${t('unitCard')}`),
+              h('span', { className: 'l1m-muted' }, ` · ${t('quotaReplicas', { n: fmtInt(workload.replicas) })}`)),
+              phase === 'pending'
+                ? h('td', null,
+                  h('div', { className: 'l1m-quota-reason' },
+                    workload.reason
+                      ? h(Badge, { tone: workload.reason === 'Unschedulable' ? 'warn' : 'brand' }, workload.reason)
+                      : null,
+                    h('span', { className: 'l1m-quota-msg', title: workload.message || '' }, workload.message || '')))
+                : h('td', { className: 'l1m-mono' },
+                  (workload.nodes || []).slice(0, 2).map((id) => shortNodeName(id)).join(', ') || '—',
+                  (workload.nodes || []).length > 2 ? ` +${workload.nodes.length - 2}` : ''),
+              h('td', { className: 'l1m-quota-time', title: fmtDate(workload.since) },
+                phase === 'pending' ? ageSince(workload.since, workload.waitTime, t) : fmtDate(workload.since)),
+              h('td', null, workload.submitter || '—'))))))
+    }
+
     function QuotaQueueDetail({ group, tick, t }) {
       const [sub, setSub] = useState('running')
       const [page, setPage] = useState(1)
@@ -1571,7 +1625,7 @@ window.__ModuleLoader__.load({
         body = h('div', { className: 'l1m-empty' }, `${t('errorTitle')}：${queueState.error}`)
       } else {
         body = h(React.Fragment, null,
-          h(WorkloadTable, { data: queueState.data, phase: sub, t }),
+          h(QuotaWorkloadTable, { data: queueState.data, phase: sub, t }),
           h(Pager, { data: queueState.data, onPage: setPage, t }))
       }
       const counts = { running: group.running, pending: group.pending }
