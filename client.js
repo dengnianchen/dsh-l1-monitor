@@ -625,25 +625,26 @@ window.__ModuleLoader__.load({
 .l1m-msg-cell{max-width:340px;white-space:normal;overflow-wrap:anywhere;font-size:11px;color:var(--dsw-alias-label-secondary)}
 .l1m-foot{margin-top:14px;color:var(--dsw-alias-label-secondary);font-size:10.5px;opacity:.85;text-align:center}
 @media (max-width:640px){.l1m-scroll{padding:12px 12px 24px}.l1m-head h1{font-size:18px}.l1m-metric .v{font-size:20px}}
-.l1m-chart-card{margin-bottom:12px}
-.l1m-chart-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.l1m-chart-head h2{margin:0 0 2px}
-.l1m-chart-hint{font-size:11px;color:var(--dsw-alias-label-secondary)}
+.l1m-chart-card{margin-bottom:12px;padding:10px 12px}
+.l1m-chart-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.l1m-chart-head h2{margin:0 0 1px;font-size:13px}
+.l1m-chart-hint{font-size:10px;color:var(--dsw-alias-label-secondary)}
 .l1m-chart-windows{display:inline-flex;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;overflow:hidden}
-.l1m-chart-window{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;padding:4px 10px;cursor:pointer}
+.l1m-chart-window{appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:10.5px;padding:3px 8px;cursor:pointer}
 .l1m-chart-window:hover{color:var(--dsw-alias-label-primary)}
 .l1m-chart-window.on{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base)}
 .l1m-chart-window:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
-.l1m-chart-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--dsw-alias-label-secondary);margin-bottom:4px}
-.l1m-chart-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
-.l1m-chart-legend i{display:inline-block;width:14px;height:2px;border-radius:1px}
-.l1m-chart-box{position:relative;min-height:220px}
+.l1m-chart-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--dsw-alias-label-secondary);margin-bottom:2px}
+.l1m-chart-legend span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.l1m-chart-legend i{display:inline-block;width:10px;height:1.5px;border-radius:1px}
+.l1m-chart-box{position:relative;min-height:200px}
 .l1m-chart-box svg{display:block;width:100%;height:auto;overflow:visible}
-.l1m-chart-axis{fill:var(--dsw-alias-label-secondary);font-size:10px;font-family:inherit}
-.l1m-chart-grid{stroke:var(--dsw-alias-border-l1);stroke-width:1}
-.l1m-chart-guide{stroke:var(--dsw-alias-border-l2);stroke-width:1;stroke-dasharray:3 3}
-.l1m-chart-tip{position:absolute;top:4px;transform:translateX(-50%);z-index:5;pointer-events:none;min-width:150px;max-width:260px;padding:6px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:11px;line-height:1.5;white-space:nowrap}
-.l1m-chart-empty{display:flex;align-items:center;justify-content:center;min-height:180px;padding:10px;color:var(--dsw-alias-label-secondary);font-size:12px;text-align:center}
+.l1m-chart-axis{fill:var(--dsw-alias-label-secondary);font-size:9px;font-family:inherit}
+.l1m-chart-grid{stroke:var(--dsw-alias-border-l1);stroke-width:0.8;opacity:.8}
+.l1m-chart-guide{stroke:var(--dsw-alias-border-l2);stroke-width:0.8;stroke-dasharray:2 3}
+.l1m-chart-tip{position:absolute;top:2px;transform:translateX(-50%);z-index:5;pointer-events:none;min-width:120px;max-width:240px;padding:4px 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:10px;line-height:1.45;white-space:nowrap}
+.l1m-chart-time{font-size:10px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+.l1m-chart-empty{display:flex;align-items:center;justify-content:center;min-height:160px;padding:10px;color:var(--dsw-alias-label-secondary);font-size:11px;text-align:center}
 `
 
     const SIDEBAR_CSS = `
@@ -1141,12 +1142,15 @@ window.__ModuleLoader__.load({
     }
 
     const CHART_WIDTH = 820
-    const CHART_HEIGHT = 250
-    const CHART_PAD = { left: 46, right: 46, top: 14, bottom: 28 }
+    const CHART_HEIGHT = 220
+    const CHART_PAD = { left: 44, right: 16, top: 10, bottom: 24 }
 
     function niceMax(value) {
       if (!Number.isFinite(value) || value <= 0) return 1
-      return Math.max(1, Math.ceil(value * 1.15))
+      const rough = value * 1.08
+      if (rough <= 10) return Math.ceil(rough)
+      const step = rough <= 50 ? 5 : rough <= 200 ? 10 : rough <= 500 ? 25 : 50
+      return Math.ceil(rough / step) * step
     }
 
     function chartAxisTime(ms, windowKey) {
@@ -1201,11 +1205,10 @@ window.__ModuleLoader__.load({
         const raw = point.specs?.[String(size)] ?? point.specs?.[size]
         return Number.isFinite(Number(raw)) ? Number(raw) : null
       })
-      const maxFree = niceMax(Math.max(0, ...freeValues.filter((value) => value !== null)))
       const specSeriesValues = [1, 2, 4, 8].map(specValues)
-      const maxSpec = niceMax(Math.max(0, ...specSeriesValues.flat().filter((value) => value !== null)))
-      const yFree = (value) => CHART_PAD.top + plotH - (value / maxFree) * plotH
-      const ySpec = (value) => CHART_PAD.top + plotH - (value / maxSpec) * plotH
+      const allValues = [...freeValues, ...specSeriesValues.flat()].filter((value) => value !== null)
+      const maxY = niceMax(Math.max(0, ...allValues))
+      const yOf = (value) => CHART_PAD.top + plotH - (value / maxY) * plotH
       const pathFor = (values, yOf) => {
         const parts = []
         values.forEach((value, index) => {
@@ -1217,11 +1220,11 @@ window.__ModuleLoader__.load({
         return parts.join(' ')
       }
       const seriesDefs = [
-        { key: 'free', label: t('sidebarFree'), color: 'var(--dsw-alias-state-success-primary)', values: freeValues, y: yFree, width: 1.9 },
-        { key: 's1', label: t('sidebarSpecLabel', { n: 1 }), color: 'var(--dsw-alias-brand-primary)', values: specSeriesValues[0], y: ySpec },
-        { key: 's2', label: t('sidebarSpecLabel', { n: 2 }), color: 'var(--dsw-alias-state-warn-primary)', values: specSeriesValues[1], y: ySpec },
-        { key: 's4', label: t('sidebarSpecLabel', { n: 4 }), color: 'var(--dsw-alias-state-error-primary)', values: specSeriesValues[2], y: ySpec },
-        { key: 's8', label: t('sidebarSpecLabel', { n: 8 }), color: 'var(--dsw-alias-label-secondary)', values: specSeriesValues[3], y: ySpec },
+        { key: 'free', label: t('sidebarFree'), color: 'var(--dsw-alias-state-success-primary)', values: freeValues, y: yOf, width: 1.25 },
+        { key: 's1', label: t('sidebarSpecLabel', { n: 1 }), color: 'var(--dsw-alias-brand-primary)', values: specSeriesValues[0], y: yOf, width: 1 },
+        { key: 's2', label: t('sidebarSpecLabel', { n: 2 }), color: 'var(--dsw-alias-state-warn-primary)', values: specSeriesValues[1], y: yOf, width: 1 },
+        { key: 's4', label: t('sidebarSpecLabel', { n: 4 }), color: 'var(--dsw-alias-state-error-primary)', values: specSeriesValues[2], y: yOf, width: 1 },
+        { key: 's8', label: t('sidebarSpecLabel', { n: 8 }), color: 'var(--dsw-alias-label-secondary)', values: specSeriesValues[3], y: yOf, width: 1 },
       ]
       const yTicks = [0, 0.5, 1]
       const xTicks = hasData ? [0, 0.25, 0.5, 0.75, 1].map((fraction) => minT + rangeT * fraction) : []
@@ -1256,8 +1259,7 @@ window.__ModuleLoader__.load({
             const y = CHART_PAD.top + plotH - plotH * fraction
             return h('g', { key: `tick-${fraction}` },
               h('line', { className: 'l1m-chart-grid', x1: CHART_PAD.left, x2: CHART_PAD.left + plotW, y1: y, y2: y }),
-              h('text', { className: 'l1m-chart-axis', x: CHART_PAD.left - 6, y: y + 3, textAnchor: 'end' }, fmtInt(maxFree * fraction)),
-              h('text', { className: 'l1m-chart-axis', x: CHART_PAD.left + plotW + 6, y: y + 3, textAnchor: 'start' }, fmtInt(maxSpec * fraction)))
+              h('text', { className: 'l1m-chart-axis', x: CHART_PAD.left - 6, y: y + 3, textAnchor: 'end' }, fmtInt(maxY * fraction)))
           }),
           xTicks.map((time, index) => h('text', {
             key: `xtick-${index}`,
@@ -1291,7 +1293,7 @@ window.__ModuleLoader__.load({
                   key: `dot-${series.key}`,
                   cx: xOf(hoverPoint.t),
                   cy: series.y(value),
-                  r: 3,
+                  r: 2.2,
                   fill: series.color,
                   stroke: 'var(--dsw-alias-bg-base)',
                   strokeWidth: 1,
@@ -1304,7 +1306,7 @@ window.__ModuleLoader__.load({
             className: 'l1m-chart-tip',
             style: { left: `${Math.min(88, Math.max(12, (xOf(hoverPoint.t) / CHART_WIDTH) * 100))}%` },
           },
-          h('div', { className: 'l1m-mono' }, fmtDate(new Date(hoverPoint.t).toISOString())),
+          h('div', { className: 'l1m-chart-time' }, fmtDate(new Date(hoverPoint.t).toISOString())),
           h('div', null, `${t('sidebarFree')} ${fmtInt(hoverPoint.free)} ${t('unitCard')}`),
           h('div', null,
             [1, 2, 4, 8].map((size) => {

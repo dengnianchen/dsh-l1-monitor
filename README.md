@@ -113,7 +113,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.12
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.14
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -166,6 +166,8 @@ node bin/collect.mjs --json            # 手工跑一次后台采集
 
 ## 版本
 
+- `0.1.0-alpha.14`：历史折线图改为单一共享纵轴（节点剩余与各规格同值同高）；线条缩细（节点剩余 1.25px、其余 1px），字号、图例、坐标轴、悬停提示和图表高度一并缩小。
+- `0.1.0-alpha.13`：共享浏览器开启 `--restore-last-session` 保留 IAM 会话；采集器在 portalx 401 且存在 IAM 会话时自动走服务台 SSO 静默续期并重试。
 - `0.1.0-alpha.12`：配额组卡片去掉常驻外框/背景，改为与上方整行一致的 hover 圆角背景。
 - `0.1.0-alpha.11`：配额组卡片去掉项目名行；运行中/排队中数量移到配额组名称右侧并改为图标+数字（悬停显示文字说明）。
 - `0.1.0-alpha.10`：侧栏卡片「节点剩余」改为「剩余」并垂直居中，整行 hover 背景圆角；标题栏改为不可点击（仍保留设置图标）。
