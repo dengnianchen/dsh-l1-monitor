@@ -104,6 +104,7 @@ window.__ModuleLoader__.load({
       detailWorkloadUnavailable: '工作负载信息不可用',
       colNode: '节点',
       colStatus: '状态',
+      colNodeOrReason: '节点 / 等待原因',
       colTaints: '污点',
       close: '关闭',
       slotTitle: '逻辑槽位 {i} · {state}',
@@ -298,6 +299,7 @@ window.__ModuleLoader__.load({
       detailWorkloadUnavailable: 'Workload info unavailable',
       colNode: 'Node',
       colStatus: 'Status',
+      colNodeOrReason: 'Nodes / waiting reason',
       colTaints: 'Taints',
       close: 'Close',
       slotTitle: 'Logical slot {i} · {state}',
@@ -632,8 +634,11 @@ window.__ModuleLoader__.load({
 .l1m-quota-row.open td{background:var(--dsw-alias-bg-layer-2)}
 .l1m-quota-detail td{padding:0 8px 12px 26px;background:var(--dsw-alias-bg-layer-2)}
 .l1m-quota-queue{padding:2px 0 0}
-.l1m-quota-queue-tabs{margin-bottom:6px}
-.l1m-quota-queue .l1m-subtab{padding:3px 9px;font-size:11px}
+.l1m-quota-status-col,.l1m-quota-status{width:30px;padding-right:0!important;text-align:center}
+.l1m-quota-status-icon{display:inline-flex;align-items:center;justify-content:center}
+.l1m-quota-status-icon svg{display:block;width:12px;height:12px}
+.l1m-quota-status-icon.running svg{color:var(--dsw-alias-state-success-primary)}
+.l1m-quota-status-icon.pending svg{color:var(--dsw-alias-state-warn-primary)}
 .l1m-quota-queue-table .l1m-table{font-size:11.5px}
 .l1m-quota-queue-table .l1m-table th{padding:4px 8px}
 .l1m-quota-queue-table .l1m-table td{padding:5px 8px;vertical-align:middle}
@@ -641,6 +646,7 @@ window.__ModuleLoader__.load({
 .l1m-quota-wl-name{font-size:11.5px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .l1m-quota-sub{font-size:10px}
 .l1m-quota-gpu{font-weight:600;font-variant-numeric:tabular-nums}
+.l1m-quota-res{white-space:nowrap}
 .l1m-quota-reason{display:flex;align-items:center;gap:6px;min-width:0;max-width:360px}
 .l1m-quota-reason .l1m-badge{flex:0 0 auto}
 .l1m-quota-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-secondary)}
@@ -1575,49 +1581,62 @@ window.__ModuleLoader__.load({
     function QuotaWorkloadTable({ data, phase, t }) {
       const items = data?.items || []
       if (items.length === 0) return h('div', { className: 'l1m-empty' }, t('noWorkloads'))
+      const hasStatus = phase === 'all'
       return h('div', { className: 'l1m-table-wrap l1m-quota-queue-table' },
         h('table', { className: 'l1m-table' },
           h('thead', null, h('tr', null,
+            hasStatus ? h('th', { className: 'l1m-quota-status-col' }, t('colStatus')) : null,
             h('th', null, t('colWorkload')),
             h('th', null, t('colRequest')),
-            phase === 'pending' ? h('th', null, t('colReason')) : h('th', null, t('colNodes')),
+            h('th', null, hasStatus ? t('colNodeOrReason') : phase === 'pending' ? t('colReason') : t('colNodes')),
             h('th', null, t('colTime')),
             h('th', null, t('colSubmitter')))),
           h('tbody', null,
-            items.map((workload, index) => h('tr', { key: `${workload.name}:${index}` },
-              h('td', null,
-                h('div', { className: 'l1m-mono l1m-quota-wl-name', title: workload.name }, workload.name || '—'),
-                h('div', { className: 'l1m-muted l1m-quota-sub' }, workload.type || '—')),
-              h('td', {
-                title: [
-                  workload.gpuPerReplica !== null && workload.gpuPerReplica !== undefined
-                    ? t('perReplica', { gpu: fmtInt(workload.gpuPerReplica) })
-                    : null,
-                  t('cpuMemLine', { cpu: workload.cpu || '—', memory: workload.memory || '—' }),
-                ].filter(Boolean).join(' · '),
-              },
-              h('span', { className: 'l1m-quota-gpu' }, `${fmtInt(workload.totalGpu)} ${t('unitCard')}`),
-              h('span', { className: 'l1m-muted' }, ` · ${t('quotaReplicas', { n: fmtInt(workload.replicas) })}`)),
-              phase === 'pending'
-                ? h('td', null,
-                  h('div', { className: 'l1m-quota-reason' },
-                    workload.reason
-                      ? h(Badge, { tone: workload.reason === 'Unschedulable' ? 'warn' : 'brand' }, workload.reason)
+            items.map((workload, index) => {
+              const pending = workload.phase === 'pending'
+              return h('tr', { key: `${workload.name}:${index}` },
+                hasStatus
+                  ? h('td', { className: 'l1m-quota-status' },
+                    h('span', {
+                      className: `l1m-quota-status-icon ${pending ? 'pending' : 'running'}`,
+                      title: pending ? t('sidebarPending') : t('sidebarRunning'),
+                      role: 'img',
+                      'aria-label': pending ? t('sidebarPending') : t('sidebarRunning'),
+                    }, pending ? h(PendingIcon) : h(RunningIcon)))
+                  : null,
+                h('td', null,
+                  h('div', { className: 'l1m-mono l1m-quota-wl-name', title: workload.name }, workload.name || '—'),
+                  h('div', { className: 'l1m-muted l1m-quota-sub' }, workload.type || '—')),
+                h('td', {
+                  className: 'l1m-quota-res',
+                  title: [
+                    workload.gpuPerReplica !== null && workload.gpuPerReplica !== undefined
+                      ? t('perReplica', { gpu: fmtInt(workload.gpuPerReplica) })
                       : null,
-                    h('span', { className: 'l1m-quota-msg', title: workload.message || '' }, workload.message || '')))
-                : h('td', { className: 'l1m-mono' },
-                  (workload.nodes || []).slice(0, 2).map((id) => shortNodeName(id)).join(', ') || '—',
-                  (workload.nodes || []).length > 2 ? ` +${workload.nodes.length - 2}` : ''),
-              h('td', { className: 'l1m-quota-time', title: fmtDate(workload.since) },
-                phase === 'pending' ? ageSince(workload.since, workload.waitTime, t) : fmtDate(workload.since)),
-              h('td', null, workload.submitter || '—'))))))
+                    t('cpuMemLine', { cpu: workload.cpu || '—', memory: workload.memory || '—' }),
+                  ].filter(Boolean).join(' · '),
+                },
+                h('span', { className: 'l1m-quota-gpu' }, `${fmtInt(workload.totalGpu)} ${t('unitCard')}`),
+                h('span', { className: 'l1m-muted' }, ` · ${t('quotaReplicas', { n: fmtInt(workload.replicas) })}`)),
+                pending
+                  ? h('td', null,
+                    h('div', { className: 'l1m-quota-reason' },
+                      workload.reason
+                        ? h(Badge, { tone: workload.reason === 'Unschedulable' ? 'warn' : 'brand' }, workload.reason)
+                        : null,
+                      h('span', { className: 'l1m-quota-msg', title: workload.message || '' }, workload.message || '')))
+                  : h('td', { className: 'l1m-mono' },
+                    (workload.nodes || []).slice(0, 2).map((id) => shortNodeName(id)).join(', ') || '—',
+                    (workload.nodes || []).length > 2 ? ` +${workload.nodes.length - 2}` : ''),
+                h('td', { className: 'l1m-quota-time', title: fmtDate(workload.since) },
+                  pending ? ageSince(workload.since, workload.waitTime, t) : fmtDate(workload.since)),
+                h('td', null, workload.submitter || '—'))
+            }))))
     }
 
     function QuotaQueueDetail({ group, tick, t }) {
-      const [sub, setSub] = useState('running')
       const [page, setPage] = useState(1)
-      useEffect(() => { setPage(1) }, [sub])
-      const queueState = useQueue({ phase: sub, query: '', group: group.id, page, enabled: true, tick })
+      const queueState = useQueue({ phase: 'all', query: '', group: group.id, page, enabled: true, tick })
       let body
       if (queueState.loading && queueState.data === null) {
         body = h('div', { className: 'l1m-empty' }, t('loading'))
@@ -1625,21 +1644,10 @@ window.__ModuleLoader__.load({
         body = h('div', { className: 'l1m-empty' }, `${t('errorTitle')}：${queueState.error}`)
       } else {
         body = h(React.Fragment, null,
-          h(QuotaWorkloadTable, { data: queueState.data, phase: sub, t }),
+          h(QuotaWorkloadTable, { data: queueState.data, phase: 'all', t }),
           h(Pager, { data: queueState.data, onPage: setPage, t }))
       }
-      const counts = { running: group.running, pending: group.pending }
-      return h('div', { className: 'l1m-quota-queue' },
-        h('div', { className: 'l1m-subtabs l1m-quota-queue-tabs', role: 'tablist' },
-          [['running', t('subRunning')], ['pending', t('subPending')]].map(([value, label]) => h('button', {
-            key: value,
-            type: 'button',
-            role: 'tab',
-            'aria-selected': sub === value,
-            className: `l1m-subtab${sub === value ? ' on' : ''}`,
-            onClick: () => setSub(value),
-          }, `${label} ${fmtInt(counts[value])}`))),
-        body)
+      return h('div', { className: 'l1m-quota-queue' }, body)
     }
 
     function QuotaTab({ snapshot, t }) {

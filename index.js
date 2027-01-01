@@ -302,12 +302,15 @@ export function apply(ctx, rawConfig) {
         })
         return
       }
-      const phase = url.searchParams.get('phase') === 'running' ? 'running' : 'pending'
+      const phaseParam = url.searchParams.get('phase')
+      const phase = phaseParam === 'all' ? 'all' : phaseParam === 'running' ? 'running' : 'pending'
       const query = (url.searchParams.get('q') || '').trim().toLowerCase()
       const group = url.searchParams.get('group') || ''
       const pageSize = Math.min(100, Math.max(5, Number(url.searchParams.get('pageSize')) || 20))
       const fullWorkloads = Array.isArray(local.snapshot.queue?.workloads) ? local.snapshot.queue.workloads : []
-      const all = fullWorkloads.filter((workload) => workload.phase === phase)
+      const all = phase === 'all'
+        ? fullWorkloads.slice().sort((a, b) => (a.phase === 'running' ? 0 : 1) - (b.phase === 'running' ? 0 : 1))
+        : fullWorkloads.filter((workload) => workload.phase === phase)
       const filtered = all.filter((workload) => {
         if (group !== '' && workload.groupId !== group) return false
         if (query === '') return true
