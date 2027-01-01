@@ -116,6 +116,8 @@ window.__ModuleLoader__.load({
       detailSlots: '逻辑槽位',
       detailNoWorkload: '空闲',
       quotaSearch: '搜索配额组 / 项目',
+      quotaExpand: '展开队列',
+      quotaCollapse: '收起队列',
       quotaEmpty: '没有可见的配额组资源',
       qName: '配额组 / 项目',
       qBudget: '卡时消耗 / 总额度',
@@ -307,6 +309,8 @@ window.__ModuleLoader__.load({
       detailSlots: 'Logical slots',
       detailNoWorkload: 'Free',
       quotaSearch: 'Search quota group / project',
+      quotaExpand: 'Expand queue',
+      quotaCollapse: 'Collapse queue',
       quotaEmpty: 'No visible quota resources',
       qName: 'Quota group / project',
       qBudget: 'Card-hours used / total',
@@ -619,6 +623,15 @@ window.__ModuleLoader__.load({
 .l1m-slot-row{display:flex;gap:8px;align-items:flex-start;padding:5px 7px;border:1px solid var(--dsw-alias-border-l1);border-radius:6px;background:var(--dsw-alias-bg-base);font-size:11.5px}
 .l1m-slot-row .idx{flex:0 0 auto;width:18px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
 .l1m-quota-cell{display:flex;flex-direction:column;gap:3px;min-width:150px}
+.l1m-quota-name{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.l1m-quota-toggle{appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-top:1px;padding:0;border:0;border-radius:4px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;line-height:1;cursor:pointer}
+.l1m-quota-toggle:hover{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+.l1m-quota-toggle:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.l1m-quota-row.open td{background:var(--dsw-alias-bg-layer-2)}
+.l1m-quota-detail td{padding:0 8px 10px 28px;background:var(--dsw-alias-bg-layer-2)}
+.l1m-quota-queue{padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base)}
+.l1m-quota-queue-tabs{margin-bottom:8px}
+.l1m-quota-queue .l1m-table{font-size:11.5px}
 .l1m-quota-bar{display:flex;align-items:center;gap:6px}
 .l1m-quota-bar .l1m-track{flex:1 1 auto;min-width:50px}
 .l1m-row-title{font-weight:600;overflow-wrap:anywhere}
@@ -1546,9 +1559,40 @@ window.__ModuleLoader__.load({
 
     // ── quota groups tab ────────────────────────────────────────────────────
 
+    function QuotaQueueDetail({ group, tick, t }) {
+      const [sub, setSub] = useState('running')
+      const [page, setPage] = useState(1)
+      useEffect(() => { setPage(1) }, [sub])
+      const queueState = useQueue({ phase: sub, query: '', group: group.id, page, enabled: true, tick })
+      let body
+      if (queueState.loading && queueState.data === null) {
+        body = h('div', { className: 'l1m-empty' }, t('loading'))
+      } else if (queueState.error) {
+        body = h('div', { className: 'l1m-empty' }, `${t('errorTitle')}：${queueState.error}`)
+      } else {
+        body = h(React.Fragment, null,
+          h(WorkloadTable, { data: queueState.data, phase: sub, t }),
+          h(Pager, { data: queueState.data, onPage: setPage, t }))
+      }
+      const counts = { running: group.running, pending: group.pending }
+      return h('div', { className: 'l1m-quota-queue' },
+        h('div', { className: 'l1m-subtabs l1m-quota-queue-tabs', role: 'tablist' },
+          [['running', t('subRunning')], ['pending', t('subPending')]].map(([value, label]) => h('button', {
+            key: value,
+            type: 'button',
+            role: 'tab',
+            'aria-selected': sub === value,
+            className: `l1m-subtab${sub === value ? ' on' : ''}`,
+            onClick: () => setSub(value),
+          }, `${label} ${fmtInt(counts[value])}`))),
+        body)
+    }
+
     function QuotaTab({ snapshot, t }) {
       const [search, setSearch] = useState('')
+      const [expandedId, setExpandedId] = useState(null)
       const rows = snapshot.quotaGroups || []
+      const toggleRow = (id) => setExpandedId((previous) => (previous === id ? null : id))
       const filtered = useMemo(() => {
         const needle = search.trim().toLowerCase()
         if (needle === '') return rows
@@ -1582,10 +1626,27 @@ window.__ModuleLoader__.load({
                     ? row.budgetRatio * 100
                     : pct(row.budgetUsed, row.budgetTotal)
                   const gpuRatio = pct(row.gpuRequest, row.parallelQuota)
-                  return h('tr', { key: row.id },
+                  const open = expandedId === row.id
+                  const detailId = `l1m-quota-queue-${String(row.id || '').replace(/[^A-Za-z0-9_-]/g, '-')}`
+                  return h(React.Fragment, { key: row.id },
+                    h('tr', {
+                      className: `l1m-row-click l1m-quota-row${open ? ' open' : ''}`,
+                      onClick: () => toggleRow(row.id),
+                    },
                     h('td', null,
-                      h('div', { className: 'l1m-row-title' }, row.name || '—'),
-                      h('div', { className: 'l1m-muted' }, `${row.poolType || 'L1'} · ${row.project || '—'}`)),
+                      h('div', { className: 'l1m-quota-name' },
+                        h('button', {
+                          type: 'button',
+                          className: 'l1m-quota-toggle',
+                          'aria-expanded': open,
+                          'aria-controls': detailId,
+                          'aria-label': open ? t('quotaCollapse') : t('quotaExpand'),
+                          title: open ? t('quotaCollapse') : t('quotaExpand'),
+                          onClick: (event) => { event.stopPropagation(); toggleRow(row.id) },
+                        }, open ? '▾' : '▸'),
+                        h('div', { className: 'l1m-quota-titles' },
+                          h('div', { className: 'l1m-row-title' }, row.name || '—'),
+                          h('div', { className: 'l1m-muted' }, `${row.poolType || 'L1'} · ${row.project || '—'}`)))),
                     h('td', null, h('div', { className: 'l1m-quota-cell' },
                       row.budgetTotal === null
                         ? h('span', null, '—')
@@ -1600,7 +1661,11 @@ window.__ModuleLoader__.load({
                         h('span', { className: 'l1m-muted' }, `${gpuRatio.toFixed(1)}%`)))),
                     h('td', null, fmtInt(row.running)),
                     h('td', null, fmtInt(row.pending)),
-                    h('td', null, row.centerName || '—'))
+                    h('td', null, row.centerName || '—')),
+                    open
+                      ? h('tr', { className: 'l1m-quota-detail', id: detailId },
+                        h('td', { colSpan: 6 }, h(QuotaQueueDetail, { group: row, tick: snapshot.fetchedAt, t })))
+                      : null)
                 })))))
     }
 
