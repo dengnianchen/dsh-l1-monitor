@@ -42,7 +42,7 @@
 ### 配额组资源
 
 - 配额组 / 项目、卡时消耗 / 总额度及消耗比例、GPU 申请 / 并发额度及比例、运行中、排队中、归属中心
-- 点击配额组行（或行首 ▸）可展开该配额组当前的队列信息：运行中 / 排队中任务列表，紧凑单行展示工作负载、资源申请、节点 / 等待原因、时间与提交人（等待原因超长时省略并悬停看全文），支持子标签切换与分页
+- 点击配额组行（或行首 ▸）可展开该配额组当前的队列信息：运行中与排队中任务合并在同一张紧凑列表里，行首用 ▶ / 🕐 图标区分状态；展示工作负载、资源申请、节点 / 等待原因、时间与提交人（等待原因超长时省略并悬停看全文），支持分页
 
 ### 任务队列
 
@@ -114,7 +114,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.18
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.19
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -149,7 +149,7 @@ dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha
 
 - `GET /dsh-l1-monitor/state[?force=1]`：从本地镜像读取的只读快照（压缩节点、汇总、配额组、等待/事件；不含完整队列列表）
 - `GET /dsh-l1-monitor/history?window=12h|24h|48h|7d`：本地历史折线图序列（按窗口过滤并降采样）
-- `GET /dsh-l1-monitor/queue?phase=running|pending&q=&group=&page=&pageSize=`：按需分页读取本地快照里的任务队列
+- `GET /dsh-l1-monitor/queue?phase=running|pending|all&q=&group=&page=&pageSize=`：按需分页读取本地快照里的任务队列（`all` 合并运行中与排队中，运行中在前）
 - `GET /dsh-l1-monitor/node?id=<node id>`：按需读取本地快照里的节点详情（含槽位工作负载）
 - `GET /dsh-l1-monitor/auth`：从本地 `status.json` 读取当前登录态（无记录时先触发一次兜底采集）
 - `POST /dsh-l1-monitor/login`：后台打开有头浏览器等待扫码登录；成功后触发一次采集刷新本地镜像
@@ -167,6 +167,7 @@ node bin/collect.mjs --json            # 手工跑一次后台采集
 
 ## 版本
 
+- `0.1.0-alpha.19`：配额组展开区把运行中与排队中合并为一个列表，用状态图标区分；`/queue` 接口新增 `phase=all` 支持。
 - `0.1.0-alpha.18`：优化配额组展开区样式：去掉冗余列与内层边框卡片，改为紧凑单行任务列表（资源合并为一行、等待原因截断并可悬停查看、展开高度约减半）。
 - `0.1.0-alpha.17`：配额组资源页支持点击展开配额组，查看该配额组当前的运行中 / 排队中任务队列（复用 `/queue?group=`，支持分页与子标签切换）。
 - `0.1.0-alpha.16`：折线图高度还原为 220px（取消上一版的压缩），字号、线宽与共享纵轴保持不变。
