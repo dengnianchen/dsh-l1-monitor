@@ -114,7 +114,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.19
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.20
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -167,6 +167,7 @@ node bin/collect.mjs --json            # 手工跑一次后台采集
 
 ## 版本
 
+- `0.1.0-alpha.20`：修复历史趋势图悬停位置与数值错位：鼠标横坐标改为换算成时间后匹配最近的真实采样点（兼容采样缺口 / 非均匀降采样），十字线与提示数值和鼠标位置一致。
 - `0.1.0-alpha.19`：配额组展开区把运行中与排队中合并为一个列表，用状态图标区分；`/queue` 接口新增 `phase=all` 支持。
 - `0.1.0-alpha.18`：优化配额组展开区样式：去掉冗余列与内层边框卡片，改为紧凑单行任务列表（资源合并为一行、等待原因截断并可悬停查看、展开高度约减半）。
 - `0.1.0-alpha.17`：配额组资源页支持点击展开配额组，查看该配额组当前的运行中 / 排队中任务队列（复用 `/queue?group=`，支持分页与子标签切换）。

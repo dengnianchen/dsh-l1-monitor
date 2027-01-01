@@ -1287,7 +1287,17 @@ window.__ModuleLoader__.load({
         if (rect.width <= 0) return
         const viewX = ((event.clientX - rect.left) / rect.width) * chartWidth
         const ratio = Math.min(1, Math.max(0, (viewX - CHART_PAD.left) / plotW))
-        setHover(Math.round(ratio * (points.length - 1)))
+        // 按真实时间找最近的数据点：采样间隔可能不均匀（缺口/降采样），不能用索引等分
+        const hoverTime = minT + ratio * rangeT
+        let lo = 0
+        let hi = points.length - 1
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1
+          if (points[mid].t < hoverTime) lo = mid
+          else hi = mid
+        }
+        const index = Math.abs(points[lo].t - hoverTime) <= Math.abs(points[hi].t - hoverTime) ? lo : hi
+        setHover(index)
       }
 
       let body
