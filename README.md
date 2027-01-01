@@ -113,7 +113,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.15
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.16
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -166,6 +166,7 @@ node bin/collect.mjs --json            # 手工跑一次后台采集
 
 ## 版本
 
+- `0.1.0-alpha.16`：折线图高度还原为 220px（取消上一版的压缩），字号、线宽与共享纵轴保持不变。
 - `0.1.0-alpha.15`：折线图按容器实际像素宽度渲染（viewBox 跟随容器宽度，不再等比放大），坐标轴字号与「历史趋势」标题同为 13px，图表高度再减半到 110px，线宽进一步缩细（节点剩余 1px、其余 0.75px），网格线更淡。
 - `0.1.0-alpha.14`：历史折线图改为单一共享纵轴（节点剩余与各规格同值同高）；线条缩细（节点剩余 1.25px、其余 1px），字号、图例、坐标轴、悬停提示和图表高度一并缩小。
 - `0.1.0-alpha.13`：共享浏览器开启 `--restore-last-session` 保留 IAM 会话；采集器在 portalx 401 且存在 IAM 会话时自动走服务台 SSO 静默续期并重试。
