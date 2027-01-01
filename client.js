@@ -636,15 +636,15 @@ window.__ModuleLoader__.load({
 .l1m-chart-window:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
 .l1m-chart-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:10px;color:var(--dsw-alias-label-secondary);margin-bottom:2px}
 .l1m-chart-legend span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
-.l1m-chart-legend i{display:inline-block;width:10px;height:1.5px;border-radius:1px}
-.l1m-chart-box{position:relative;min-height:200px}
-.l1m-chart-box svg{display:block;width:100%;height:auto;overflow:visible}
-.l1m-chart-axis{fill:var(--dsw-alias-label-secondary);font-size:9px;font-family:inherit}
-.l1m-chart-grid{stroke:var(--dsw-alias-border-l1);stroke-width:0.8;opacity:.8}
-.l1m-chart-guide{stroke:var(--dsw-alias-border-l2);stroke-width:0.8;stroke-dasharray:2 3}
+.l1m-chart-legend i{display:inline-block;width:10px;height:1px;border-radius:1px}
+.l1m-chart-box{position:relative;min-height:110px}
+.l1m-chart-box svg{display:block;width:100%;height:110px;overflow:visible}
+.l1m-chart-axis{fill:var(--dsw-alias-label-secondary);font-size:13px;font-family:inherit}
+.l1m-chart-grid{stroke:var(--dsw-alias-border-l1);stroke-width:0.5;opacity:.6}
+.l1m-chart-guide{stroke:var(--dsw-alias-border-l2);stroke-width:0.5;stroke-dasharray:2 3}
 .l1m-chart-tip{position:absolute;top:2px;transform:translateX(-50%);z-index:5;pointer-events:none;min-width:120px;max-width:240px;padding:4px 6px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:10px;line-height:1.45;white-space:nowrap}
 .l1m-chart-time{font-size:10px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
-.l1m-chart-empty{display:flex;align-items:center;justify-content:center;min-height:160px;padding:10px;color:var(--dsw-alias-label-secondary);font-size:11px;text-align:center}
+.l1m-chart-empty{display:flex;align-items:center;justify-content:center;min-height:110px;padding:8px;color:var(--dsw-alias-label-secondary);font-size:11px;text-align:center}
 `
 
     const SIDEBAR_CSS = `
@@ -1141,9 +1141,9 @@ window.__ModuleLoader__.load({
             }))))
     }
 
-    const CHART_WIDTH = 820
-    const CHART_HEIGHT = 220
-    const CHART_PAD = { left: 44, right: 16, top: 10, bottom: 24 }
+    const CHART_MIN_WIDTH = 280
+    const CHART_HEIGHT = 110
+    const CHART_PAD = { left: 38, right: 12, top: 8, bottom: 20 }
 
     function niceMax(value) {
       if (!Number.isFinite(value) || value <= 0) return 1
@@ -1164,6 +1164,7 @@ window.__ModuleLoader__.load({
       const [windowKey, setWindowKey] = useState('24h')
       const [state, setState] = useState({ data: null, loading: true, error: null })
       const [hover, setHover] = useState(null)
+      const [chartWidth, setChartWidth] = useState(820)
       const boxRef = useRef(null)
       const tick = snapshot?.fetchedAt || snapshot?.collector?.at || 0
 
@@ -1194,10 +1195,28 @@ window.__ModuleLoader__.load({
 
       const points = Array.isArray(state.data?.points) ? state.data.points : []
       const hasData = points.length >= 2
+
+      // 让 viewBox 宽度等于容器实际像素宽度（1 单位 = 1px），避免字号/线宽被等比放大
+      useEffect(() => {
+        const node = boxRef.current
+        if (!node) return
+        const measure = () => {
+          const width = Math.max(CHART_MIN_WIDTH, Math.round(node.clientWidth || 0))
+          setChartWidth((previous) => (previous === width ? previous : width))
+        }
+        measure()
+        if (typeof ResizeObserver === 'function') {
+          const observer = new ResizeObserver(measure)
+          observer.observe(node)
+          return () => observer.disconnect()
+        }
+        window.addEventListener('resize', measure)
+        return () => window.removeEventListener('resize', measure)
+      }, [hasData])
       const minT = hasData ? points[0].t : 0
       const maxT = hasData ? points[points.length - 1].t : 1
       const rangeT = Math.max(1, maxT - minT)
-      const plotW = CHART_WIDTH - CHART_PAD.left - CHART_PAD.right
+      const plotW = Math.max(1, chartWidth - CHART_PAD.left - CHART_PAD.right)
       const plotH = CHART_HEIGHT - CHART_PAD.top - CHART_PAD.bottom
       const xOf = (time) => CHART_PAD.left + ((time - minT) / rangeT) * plotW
       const freeValues = points.map((point) => (Number.isFinite(Number(point.free)) ? Number(point.free) : null))
@@ -1220,11 +1239,11 @@ window.__ModuleLoader__.load({
         return parts.join(' ')
       }
       const seriesDefs = [
-        { key: 'free', label: t('sidebarFree'), color: 'var(--dsw-alias-state-success-primary)', values: freeValues, y: yOf, width: 1.25 },
-        { key: 's1', label: t('sidebarSpecLabel', { n: 1 }), color: 'var(--dsw-alias-brand-primary)', values: specSeriesValues[0], y: yOf, width: 1 },
-        { key: 's2', label: t('sidebarSpecLabel', { n: 2 }), color: 'var(--dsw-alias-state-warn-primary)', values: specSeriesValues[1], y: yOf, width: 1 },
-        { key: 's4', label: t('sidebarSpecLabel', { n: 4 }), color: 'var(--dsw-alias-state-error-primary)', values: specSeriesValues[2], y: yOf, width: 1 },
-        { key: 's8', label: t('sidebarSpecLabel', { n: 8 }), color: 'var(--dsw-alias-label-secondary)', values: specSeriesValues[3], y: yOf, width: 1 },
+        { key: 'free', label: t('sidebarFree'), color: 'var(--dsw-alias-state-success-primary)', values: freeValues, y: yOf, width: 1 },
+        { key: 's1', label: t('sidebarSpecLabel', { n: 1 }), color: 'var(--dsw-alias-brand-primary)', values: specSeriesValues[0], y: yOf, width: 0.75 },
+        { key: 's2', label: t('sidebarSpecLabel', { n: 2 }), color: 'var(--dsw-alias-state-warn-primary)', values: specSeriesValues[1], y: yOf, width: 0.75 },
+        { key: 's4', label: t('sidebarSpecLabel', { n: 4 }), color: 'var(--dsw-alias-state-error-primary)', values: specSeriesValues[2], y: yOf, width: 0.75 },
+        { key: 's8', label: t('sidebarSpecLabel', { n: 8 }), color: 'var(--dsw-alias-label-secondary)', values: specSeriesValues[3], y: yOf, width: 0.75 },
       ]
       const yTicks = [0, 0.5, 1]
       const xTicks = hasData ? [0, 0.25, 0.5, 0.75, 1].map((fraction) => minT + rangeT * fraction) : []
@@ -1234,7 +1253,7 @@ window.__ModuleLoader__.load({
         if (!hasData || boxRef.current === null) return
         const rect = boxRef.current.getBoundingClientRect()
         if (rect.width <= 0) return
-        const viewX = ((event.clientX - rect.left) / rect.width) * CHART_WIDTH
+        const viewX = ((event.clientX - rect.left) / rect.width) * chartWidth
         const ratio = Math.min(1, Math.max(0, (viewX - CHART_PAD.left) / plotW))
         setHover(Math.round(ratio * (points.length - 1)))
       }
@@ -1249,7 +1268,7 @@ window.__ModuleLoader__.load({
       } else {
         body = h('div', { className: 'l1m-chart-box', ref: boxRef },
           h('svg', {
-            viewBox: `0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`,
+            viewBox: `0 0 ${chartWidth} ${CHART_HEIGHT}`,
             role: 'img',
             'aria-label': t('chartTitle'),
             onMouseMove: onMove,
@@ -1259,7 +1278,7 @@ window.__ModuleLoader__.load({
             const y = CHART_PAD.top + plotH - plotH * fraction
             return h('g', { key: `tick-${fraction}` },
               h('line', { className: 'l1m-chart-grid', x1: CHART_PAD.left, x2: CHART_PAD.left + plotW, y1: y, y2: y }),
-              h('text', { className: 'l1m-chart-axis', x: CHART_PAD.left - 6, y: y + 3, textAnchor: 'end' }, fmtInt(maxY * fraction)))
+              h('text', { className: 'l1m-chart-axis', x: CHART_PAD.left - 6, y: y + 4, textAnchor: 'end' }, fmtInt(maxY * fraction)))
           }),
           xTicks.map((time, index) => h('text', {
             key: `xtick-${index}`,
@@ -1293,7 +1312,7 @@ window.__ModuleLoader__.load({
                   key: `dot-${series.key}`,
                   cx: xOf(hoverPoint.t),
                   cy: series.y(value),
-                  r: 2.2,
+                  r: 1.6,
                   fill: series.color,
                   stroke: 'var(--dsw-alias-bg-base)',
                   strokeWidth: 1,
@@ -1304,7 +1323,7 @@ window.__ModuleLoader__.load({
         hoverPoint !== null
           ? h('div', {
             className: 'l1m-chart-tip',
-            style: { left: `${Math.min(88, Math.max(12, (xOf(hoverPoint.t) / CHART_WIDTH) * 100))}%` },
+            style: { left: `${Math.min(88, Math.max(12, (xOf(hoverPoint.t) / chartWidth) * 100))}%` },
           },
           h('div', { className: 'l1m-chart-time' }, fmtDate(new Date(hoverPoint.t).toISOString())),
           h('div', null, `${t('sidebarFree')} ${fmtInt(hoverPoint.free)} ${t('unitCard')}`),
