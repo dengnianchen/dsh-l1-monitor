@@ -11,6 +11,7 @@ window.__ModuleLoader__.load({
   id: '@dyapple/dsh-l1-monitor',
   factory(require) {
     const React = require('react')
+    const { createPortal } = require('react-dom')
     const h = React.createElement
     const { useState, useEffect, useMemo, useCallback, useRef } = React
 
@@ -221,6 +222,8 @@ window.__ModuleLoader__.load({
       sidebarOpen: '打开完整面板',
       sidebarOpenHint: '打开 L1 调度观测完整面板',
       sidebarNoQuota: '当前账号没有可见的配额组资源',
+      sidebarQueueTitle: '当前队列',
+      sidebarQueueEmpty: '当前没有任务',
       sidebarLogin: '登录失效，点开查看',
       sidebarError: '读取失败，点开查看',
     }
@@ -417,6 +420,8 @@ window.__ModuleLoader__.load({
       sidebarOpen: 'Open full panel',
       sidebarOpenHint: 'Open the full L1 scheduling panel',
       sidebarNoQuota: 'No visible quota group for this account',
+      sidebarQueueTitle: 'current queue',
+      sidebarQueueEmpty: 'No tasks',
       sidebarLogin: 'Login expired — open to sign in',
       sidebarError: 'Read failed — open to retry',
     }
@@ -720,6 +725,20 @@ window.__ModuleLoader__.load({
 .l1s-quota-stat.pending svg{color:var(--dsw-alias-state-warn-primary)}
 .l1s-quota-stat b{color:var(--dsw-alias-label-primary);font-weight:600}
 .l1s-quota-gpu{flex:0 0 auto;margin-left:auto;font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary);white-space:nowrap}
+.l1s-pop{position:fixed;z-index:90;box-sizing:border-box;max-height:min(340px,60vh);overflow:auto;padding:5px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:11px}
+.l1s-pop-list{display:flex;flex-direction:column}
+.l1s-pop-item{display:flex;flex-direction:column;gap:2px;padding:5px 6px}
+.l1s-pop-item + .l1s-pop-item{border-top:1px solid var(--dsw-alias-border-l1)}
+.l1s-pop-line1{display:flex;align-items:baseline;gap:8px;min-width:0}
+.l1s-pop-name{flex:1 1 auto;min-width:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l1s-pop-gpu{flex:0 0 auto;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.l1s-pop-line2{display:flex;align-items:center;gap:8px;min-width:0;font-size:10px;color:var(--dsw-alias-label-secondary)}
+.l1s-pop-submitter{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l1s-pop-when{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.l1s-pop-when svg{display:block;width:10px;height:10px}
+.l1s-pop-when.running svg{color:var(--dsw-alias-state-success-primary)}
+.l1s-pop-when.pending svg{color:var(--dsw-alias-state-warn-primary)}
+.l1s-pop-empty{padding:8px 6px;color:var(--dsw-alias-label-secondary);font-size:11px;text-align:center}
 .l1s-track{height:3px;border-radius:2px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
 .l1s-track i{display:block;height:100%;border-radius:2px;background:var(--dsw-alias-brand-primary)}
 .l1s-empty{padding:2px 0;font-size:10.5px;color:var(--dsw-alias-label-secondary)}
@@ -2065,6 +2084,66 @@ window.__ModuleLoader__.load({
 
     function SidebarStatusCard({ t, onOpenTab, onOpenSettings }) {
       const { snapshot, loading, transportError } = useSnapshot()
+      const [quotaHover, setQuotaHover] = useState(null)
+      const [quotaQueue, setQuotaQueue] = useState({ groupId: null, loading: false, data: null, error: null })
+      const hideTimerRef = useRef(null)
+      const tick = snapshot?.fetchedAt || snapshot?.collector?.at || 0
+      const hoverGroupId = quotaHover ? quotaHover.groupId : null
+
+      useEffect(() => {
+        if (hoverGroupId === null) return undefined
+        let cancelled = false
+        const ctrl = new AbortController()
+        setQuotaQueue({ groupId: hoverGroupId, loading: true, data: null, error: null })
+        const params = new URLSearchParams({ phase: 'all', q: '', group: hoverGroupId, page: '1', pageSize: '50' })
+        fetch(`${ROUTE}/queue?${params.toString()}`, { signal: ctrl.signal, cache: 'no-store' })
+          .then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            return response.json()
+          })
+          .then((data) => {
+            if (cancelled) return
+            setQuotaQueue({ groupId: hoverGroupId, loading: false, data: data?.ok ? data : null, error: data?.ok ? null : (data?.error || 'error') })
+          })
+          .catch((error) => {
+            if (error?.name === 'AbortError' || cancelled) return
+            setQuotaQueue({ groupId: hoverGroupId, loading: false, data: null, error: String(error?.message || error) })
+          })
+        return () => {
+          cancelled = true
+          ctrl.abort()
+        }
+      }, [hoverGroupId, tick])
+
+      useEffect(() => () => { if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current) }, [])
+
+      const cancelQuotaHide = () => {
+        if (hideTimerRef.current) {
+          window.clearTimeout(hideTimerRef.current)
+          hideTimerRef.current = null
+        }
+      }
+      const showQuotaPopover = (event, group) => {
+        cancelQuotaHide()
+        const rect = event.currentTarget.getBoundingClientRect()
+        const width = Math.min(300, Math.max(236, Math.round(rect.width)))
+        const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+        const above = rect.top > 280
+        setQuotaHover({
+          groupId: group.id,
+          width,
+          left,
+          top: above ? null : Math.round(rect.bottom + 6),
+          bottom: above ? Math.round(window.innerHeight - rect.top + 6) : null,
+        })
+      }
+      const hideQuotaPopover = () => {
+        cancelQuotaHide()
+        hideTimerRef.current = window.setTimeout(() => {
+          setQuotaHover(null)
+          hideTimerRef.current = null
+        }, 120)
+      }
       const summary = snapshot?.summary || {}
       const specs = Array.isArray(summary.specs) && summary.specs.length > 0
         ? summary.specs
@@ -2128,7 +2207,8 @@ window.__ModuleLoader__.load({
                         type: 'button',
                         className: 'l1s-quota',
                         onClick: () => openTab('quota'),
-                        title: `${group.name || group.id || ''}${group.project ? ` · ${group.project}` : ''} · ${t('sidebarGpuLabel')} ${fmtInt(group.gpuRequest)} / ${fmtInt(group.parallelQuota)}`,
+                        onMouseEnter: (event) => showQuotaPopover(event, group),
+                        onMouseLeave: hideQuotaPopover,
                         'aria-label': `${group.name || group.id || ''} · ${t('sidebarGpuLabel')} ${fmtInt(group.gpuRequest)} / ${fmtInt(group.parallelQuota)} · ${t('sidebarRunning')} ${fmtInt(group.running)} · ${t('sidebarPending')} ${fmtInt(group.pending)}`,
                       },
                       h('span', { className: 'l1s-quota-head' },
@@ -2136,13 +2216,11 @@ window.__ModuleLoader__.load({
                         h('span', { className: 'l1s-quota-counts' },
                           h('span', {
                             className: 'l1s-quota-stat running',
-                            title: `${t('sidebarRunning')} ${fmtInt(group.running)}`,
                             'aria-label': `${t('sidebarRunning')} ${fmtInt(group.running)}`,
                             role: 'img',
                           }, h(RunningIcon), h('b', null, fmtInt(group.running))),
                           h('span', {
                             className: 'l1s-quota-stat pending',
-                            title: `${t('sidebarPending')} ${fmtInt(group.pending)}`,
                             'aria-label': `${t('sidebarPending')} ${fmtInt(group.pending)}`,
                             role: 'img',
                           }, h(PendingIcon), h('b', null, fmtInt(group.pending)))),
@@ -2155,7 +2233,52 @@ window.__ModuleLoader__.load({
                         'aria-valuemax': 100,
                         'aria-valuenow': Math.round(ratio),
                       }, h('i', { style: { width: `${ratio}%` } })))
-                    })))))
+                    })))),
+        quotaHover === null
+          ? null
+          : createPortal(
+            (() => {
+              const group = quotaGroups.find((item) => item.id === quotaHover.groupId)
+              if (!group) return null
+              const current = quotaQueue.groupId === quotaHover.groupId ? quotaQueue : null
+              const items = Array.isArray(current?.data?.items) ? current.data.items : []
+              let body
+              if (current === null || (current.loading && current.data === null)) {
+                body = h('div', { className: 'l1s-pop-empty' }, t('loading'))
+              } else if (current.error) {
+                body = h('div', { className: 'l1s-pop-empty' }, `${t('errorTitle')}：${current.error}`)
+              } else if (items.length === 0) {
+                body = h('div', { className: 'l1s-pop-empty' }, t('sidebarQueueEmpty'))
+              } else {
+                body = h('div', { className: 'l1s-pop-list' },
+                  items.map((workload, index) => {
+                    const pending = workload.phase === 'pending'
+                    return h('div', { key: `${workload.name}:${index}`, className: 'l1s-pop-item' },
+                      h('div', { className: 'l1s-pop-line1' },
+                        h('span', { className: 'l1s-pop-name' }, workload.name || '—'),
+                        h('span', { className: 'l1s-pop-gpu' }, `${fmtInt(workload.totalGpu)} ${t('unitCard')}`)),
+                      h('div', { className: 'l1s-pop-line2' },
+                        h('span', { className: 'l1s-pop-submitter' }, workload.submitter || '—'),
+                        h('span', { className: `l1s-pop-when ${pending ? 'pending' : 'running'}` },
+                          pending ? h(PendingIcon) : h(RunningIcon),
+                          h('span', null, pending ? ageSince(workload.since, workload.waitTime, t) : ageSince(workload.since, null, t)))))
+                  }))
+              }
+              return h('div', {
+                className: 'l1s-pop',
+                role: 'dialog',
+                'aria-label': `${group.name || group.id || ''} ${t('sidebarQueueTitle')}`,
+                style: {
+                  left: `${quotaHover.left}px`,
+                  width: `${quotaHover.width}px`,
+                  ...(quotaHover.top !== null ? { top: `${quotaHover.top}px` } : {}),
+                  ...(quotaHover.bottom !== null ? { bottom: `${quotaHover.bottom}px` } : {}),
+                },
+                onMouseEnter: cancelQuotaHide,
+                onMouseLeave: hideQuotaPopover,
+              }, body)
+            })(),
+            document.body))
     }
 
     function SettingsPanel({ t }) {
