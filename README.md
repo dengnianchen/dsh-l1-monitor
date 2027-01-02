@@ -4,7 +4,7 @@
 
 - **左侧栏入口**：`L1 调度观测`（主面板）
 - **页面只读**：不执行调度、取消或修改任务
-- **登录态复用**：Host 半边通过本机共享 [`campus-auth`](https://github.com/dengnianchen) 模块访问 portalx 接口；浏览器只读取本插件同源快照，不接触 cookie / token
+- **登录态复用**：Host 半边通过本机 [`headless-chrome-server`](https://github.com/dengnianchen) 后台浏览器服务的客户端访问 portalx 接口；浏览器只读取本插件同源快照，不接触 cookie / token
 
 ## 页面内容
 
@@ -22,7 +22,7 @@
 `插件 → L1 资源池监控 → 设置`（或侧栏卡片右上角的设置图标）：
 
 - 展示当前集群平台登录状态（已登录 / 登录已失效 / 无法确定 / 检测失败）
-- 登录失效时显示「打开浏览器登录」按钮；Host 经 `campus-auth` 打开有头浏览器等待扫码，完成后自动关闭并回到无头模式
+- 登录失效时显示「打开浏览器登录」按钮；Host 经 `headless-chrome-server` 客户端请服务打开登录窗口等待扫码，完成后服务自动回到无头模式
 - 自动轮询登录状态，也可手动「重新检测」
 
 ### 共享池概况
@@ -56,10 +56,10 @@
 参考 `dsh-inkstone-usage` 的架构：一个后台采集器持续写入本地镜像，插件 Host 只读本地记录，不再自己轮询 portalx。
 
 ```
-portalx 看板接口 ──(campus-auth / CDP)──► bin/collect.mjs
-                                            ├─► snapshot.json   最近一次成功快照（节点/配额组/队列…）
-                                            ├─► status.json     最近一次采集结果、登录态、耗时
-                                            └─► history.jsonl   每次采样：剩余卡数 + 4 规格 + 配额组
+portalx 看板接口 ──(headless-chrome-server 客户端 → 服务)──► bin/collect.mjs
+                                                              ├─► snapshot.json   最近一次成功快照（节点/配额组/队列…）
+                                                              ├─► status.json     最近一次采集结果、登录态、耗时
+                                                              └─► history.jsonl   每次采样：剩余卡数 + 4 规格 + 配额组
 插件 Host / 客户端 / 侧栏卡片 ──读──► 以上本地文件
 ```
 
@@ -75,7 +75,7 @@ portalx 看板接口 ──(campus-auth / CDP)──► bin/collect.mjs
 - **兜底**：如果忘了装 cron 或 cron 坏了，镜像超过 `watchdogMs`（默认 150 秒）没有更新时，Host 会用同一个采集库在文件锁保护下兜底采集一次；多个 DSH 实例只会有一个真正去拉。
 - **数据目录**：默认 `<DSH_HOME>/l1-monitor`（`DSH_HOME` 未设置时为 `~/.dsh/l1-monitor`），可用 `dataDir` 覆盖。
 - **历史**：每条 record 记录时间 `t`、`free`（节点剩余卡数）、`specs`（1/2/4/8 规格数量）、`quota`（每个配额组的 GPU 申请/并发额度、运行中/排队中任务数）。默认采样间隔 1 分钟，`historyRetentionDays` 默认 14 天；历史文件过大时自动裁剪。
-- **插件 Host 只在 `/login` 和兜底采集时接触 campus-auth**；常规数据展示全部来自本地文件。
+- **插件 Host 只在 `/login` 和兜底采集时接触 headless-chrome-server 客户端**；常规数据展示全部来自本地文件。
 
 ## 数据来源（均为只读 GET，由后台采集器调用）
 
@@ -99,23 +99,23 @@ Host 不再直接请求这些接口；`bin/collect.mjs` 每分钟采集一次并
 
 两者刷新时间也可能差 1 分钟左右，面板分别显示「节点更新于」「队列更新于」。
 
-## 前置条件：本机共享校园登录态
+## 前置条件：本机共享后台浏览器服务
 
-本插件依赖本机安装的 `campus-auth` 模块（默认 `~/.local/lib/campus-auth/index.mjs`）以及已登录的 `cluster` 应用（`portalx.pjlab.org.cn`）：
+本插件依赖本机运行的 `headless-chrome-server` 后台浏览器服务（客户端默认 `~/.local/lib/headless-chrome-server/client.mjs`）以及已登录的 `cluster` 应用（`portalx.pjlab.org.cn`）：
 
 ```sh
-campus-auth status --all-apps
-campus-auth login --app cluster    # 首次或登录失效时扫码
+headless-chrome-server status --all-apps
+headless-chrome-server login --app cluster    # 首次或登录失效时扫码
 ```
 
-`campus-auth` 维护专用 Chrome profile + CDP 浏览器；后台采集器通过它在已登录页面上下文里调用 portalx 接口，本插件不读取/导出 cookie。
+`headless-chrome-server` 维护专用 Chrome profile 与后台浏览器；本插件通过其客户端（`fetchJson` / `reauth` / `cookies` / `login`）访问 portalx 接口，不直接连接 CDP、不启停 Chrome，也不读取/导出 cookie 值。
 
 登录失效时面板会显示「集群平台登录失效」，并提示执行上面的 login 命令；登录后点「刷新」即可。
 
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.24
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.25
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -131,8 +131,8 @@ dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha
     refreshMs: 10000        # 2000–120000，默认 10000（浏览器端读本地快照的轮询间隔）
     timeoutMs: 25000        # 2000–60000，默认 25000（采集器单次调用 portalx 的超时）
     baseUrl: https://portalx.pjlab.org.cn/computility/gpu-dashboard
-    app: cluster            # campus-auth 配置里的 app 名
-    campusAuthModule: ~/.local/lib/campus-auth/index.mjs
+    app: cluster            # headless-chrome-server 配置里的 app 名
+    chromeServerModule: ~/.local/lib/headless-chrome-server/client.mjs
     dataDir: ~/.dsh/l1-monitor   # 本地镜像目录，默认 <DSH_HOME>/l1-monitor
     watchdogMs: 150000      # 60000–600000，兜底采集阈值，默认 150000
     historyRetentionDays: 14 # 1–60，历史保留天数
@@ -140,8 +140,8 @@ dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha
 
 - `refreshMs`：浏览器读取本地快照的轮询间隔；面板隐藏时浏览器停止轮询
 - `timeoutMs`：采集器单次调用 portalx 接口的超时
-- `app`：`campus-auth` 配置里的应用名（默认 `cluster`）
-- `campusAuthModule`：共享鉴权模块路径，支持 `~`
+- `app`：`headless-chrome-server` 配置里的应用名（默认 `cluster`）
+- `chromeServerModule`：headless-chrome-server 客户端模块路径，支持 `~`
 - `dataDir`：本地镜像目录；后台采集器与 Host 必须指向同一个目录（cron 通过 `DSH_HOME` 解析默认值）
 - `watchdogMs`：Host 兜底采集阈值（镜像超过该时间未更新时由 Host 补一次）
 - `historyRetentionDays`：历史记录保留天数（默认 14，覆盖一周窗口）
@@ -153,7 +153,7 @@ dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha
 - `GET /dsh-l1-monitor/queue?phase=running|pending|all&q=&group=&page=&pageSize=`：按需分页读取本地快照里的任务队列（`all` 合并运行中与排队中，运行中在前）
 - `GET /dsh-l1-monitor/node?id=<node id>`：按需读取本地快照里的节点详情（含槽位工作负载）
 - `GET /dsh-l1-monitor/auth`：从本地 `status.json` 读取当前登录态（无记录时先触发一次兜底采集）
-- `POST /dsh-l1-monitor/login`：后台打开有头浏览器等待扫码登录；成功后触发一次采集刷新本地镜像
+- `POST /dsh-l1-monitor/login`：请求 headless-chrome-server 打开登录窗口等待扫码；成功后触发一次采集刷新本地镜像
 - `GET /dsh-l1-monitor/health`：配置与采集状态摘要
 
 ## 开发与验证
@@ -168,6 +168,7 @@ node bin/collect.mjs --json            # 手工跑一次后台采集
 
 ## 版本
 
+- `0.1.0-alpha.25`：迁移到 `headless-chrome-server` 后台浏览器服务客户端：配置键 `chromeServerModule`（默认 `~/.local/lib/headless-chrome-server/client.mjs`），采集器改用客户端 `fetchJson` / `cookies` / `reauth`，Host 登录改用客户端 `login`；不再直接连接 CDP 或启停 Chrome；登录提示命令改为 `headless-chrome-server login --app cluster`。
 - `0.1.0-alpha.24`：修复上游 `waitTime=null` 被转成 `0` 导致排队任务一直显示「0秒」的问题：快照保留 null，客户端回退按 `since` 计算等待时长。
 - `0.1.0-alpha.23`：全局 GPU 俯视图新增节点排序，默认按剩余卡数降序，可切换为节点名升序。
 - `0.1.0-alpha.22`：侧栏配额组悬停浮层显示当前队列（两行：任务名 + 申请卡数 / 创建人 + 状态图标与运行/等待时长），移除配额组卡片原有的原生 title tooltip。

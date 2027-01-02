@@ -10,7 +10,7 @@
  *   GET  /dsh-l1-monitor/queue?phase=...    paged task queue (local snapshot)
  *   GET  /dsh-l1-monitor/node?id=...        node detail (local snapshot)
  *   GET  /dsh-l1-monitor/auth               current login state (local status)
- *   POST /dsh-l1-monitor/login              open a headed browser to sign in
+ *   POST /dsh-l1-monitor/login              ask headless-chrome-server to sign in
  *   GET  /dsh-l1-monitor/health             config / collector status
  *
  * The Host never polls portalx for dashboard data. If the mirror is missing or
@@ -26,7 +26,7 @@ export { buildSnapshot, compactNode, nodeShortName, publicState } from './lib/sn
 
 const ROUTE_PREFIX = '/dsh-l1-monitor'
 const DEFAULT_BASE_URL = 'https://portalx.pjlab.org.cn/computility/gpu-dashboard'
-const DEFAULT_AUTH_MODULE = '~/.local/lib/campus-auth/index.mjs'
+const DEFAULT_CHROME_SERVER_MODULE = '~/.local/lib/headless-chrome-server/client.mjs'
 const DEFAULT_APP = 'cluster'
 const DEFAULT_REFRESH_MS = 10_000
 const MIN_REFRESH_MS = 2_000
@@ -61,7 +61,7 @@ export function resolveConfig(raw) {
     timeoutMs: clampNumber(input.timeoutMs, DEFAULT_TIMEOUT_MS, MIN_TIMEOUT_MS, MAX_TIMEOUT_MS),
     baseUrl: normalizeBaseUrl(input.baseUrl),
     app: typeof input.app === 'string' && input.app.trim() !== '' ? input.app.trim() : DEFAULT_APP,
-    campusAuthModule: expandHome(input.campusAuthModule ?? DEFAULT_AUTH_MODULE),
+    chromeServerModule: expandHome(input.chromeServerModule ?? DEFAULT_CHROME_SERVER_MODULE),
     dataDir: input.dataDir ? expandHome(String(input.dataDir)) : path.join(dshHome, 'l1-monitor'),
     historyRetentionDays: clampNumber(input.historyRetentionDays, DEFAULT_HISTORY_DAYS, 1, 60),
     watchdogMs: clampNumber(input.watchdogMs, DEFAULT_WATCHDOG_MS, MIN_WATCHDOG_MS, MAX_WATCHDOG_MS),
@@ -77,7 +77,7 @@ export function apply(ctx, rawConfig) {
   const config = resolveConfig(rawConfig)
   const collector = createCollector({
     dataDir: config.dataDir,
-    campusAuthModule: config.campusAuthModule,
+    chromeServerModule: config.chromeServerModule,
     app: config.app,
     baseUrl: config.baseUrl,
     timeoutMs: config.timeoutMs,
@@ -190,7 +190,8 @@ export function apply(ctx, rawConfig) {
 
   async function startLogin() {
     if (loginTask !== null) return { ok: true, started: false, running: true }
-    const mod = await collector.loadAuthModule()
+    const mod = await collector.loadChromeServerModule()
+    if (typeof mod?.login !== 'function') throw new Error('headless-chrome-server 客户端不支持 login')
     loginStartedAt = Date.now()
     loginTask = (async () => {
       try {
@@ -261,7 +262,7 @@ export function apply(ctx, rawConfig) {
           loginInProgress: true,
           loginStartedAt,
           app: config.app,
-          campusAuthModule: config.campusAuthModule,
+          chromeServerModule: config.chromeServerModule,
           dataDir: config.dataDir,
           fetchedAt: Date.now(),
         })
@@ -275,7 +276,7 @@ export function apply(ctx, rawConfig) {
         loginInProgress: false,
         loginStartedAt: null,
         app: config.app,
-        campusAuthModule: config.campusAuthModule,
+        chromeServerModule: config.chromeServerModule,
         dataDir: config.dataDir,
         fetchedAt: Date.now(),
       })
@@ -364,7 +365,7 @@ export function apply(ctx, rawConfig) {
         timeoutMs: config.timeoutMs,
         baseUrl: config.baseUrl,
         app: config.app,
-        campusAuthModule: config.campusAuthModule,
+        chromeServerModule: config.chromeServerModule,
         dataDir: config.dataDir,
         watchdogMs: config.watchdogMs,
         collector: collectorMeta(local.status),
