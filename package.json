@@ -1,6 +1,6 @@
 {
   "name": "@dyapple/dsh-l1-monitor",
-  "version": "0.1.0-alpha.20",
+  "version": "0.1.0-alpha.21",
   "description": "L1 资源池实时监控：在左侧栏增加「L1 调度观测」主面板，复刻 portalx GPU 看板的共享池概况、配额组资源与任务队列（指标卡、CPU/内存供需、可调度规格、节点卡片/列表/详情）；Host 通过本机共享 campus-auth 复用 portalx 登录态，只读，不接触凭据。",
   "type": "module",
   "main": "index.js",

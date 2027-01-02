@@ -119,7 +119,7 @@ window.__ModuleLoader__.load({
       quotaSearch: '搜索配额组 / 项目',
       quotaExpand: '展开队列',
       quotaCollapse: '收起队列',
-      quotaReplicas: '副本 {n}',
+      quotaReplicas: '{n} 副本',
       quotaEmpty: '没有可见的配额组资源',
       qName: '配额组 / 项目',
       qBudget: '卡时消耗 / 总额度',
@@ -155,6 +155,7 @@ window.__ModuleLoader__.load({
       colAvg: '平均',
       colMax: '最大',
       colTime: '时间',
+      colDuration: '运行/等待时长',
       colEvent: '事件',
       colEventGpu: 'GPU',
       colWaitSeconds: '等待',
@@ -350,6 +351,7 @@ window.__ModuleLoader__.load({
       colAvg: 'Average',
       colMax: 'Max',
       colTime: 'Time',
+      colDuration: 'Running / waiting time',
       colEvent: 'Event',
       colEventGpu: 'GPU',
       colWaitSeconds: 'Wait',
@@ -640,14 +642,14 @@ window.__ModuleLoader__.load({
 .l1m-quota-status-icon.running svg{color:var(--dsw-alias-state-success-primary)}
 .l1m-quota-status-icon.pending svg{color:var(--dsw-alias-state-warn-primary)}
 .l1m-quota-queue-table .l1m-table{font-size:11.5px}
-.l1m-quota-queue-table .l1m-table th{padding:4px 8px}
-.l1m-quota-queue-table .l1m-table td{padding:5px 8px;vertical-align:middle}
+.l1m-quota-queue-table .l1m-table th{padding:4px 6px}
+.l1m-quota-queue-table .l1m-table td{padding:5px 6px;vertical-align:middle}
 .l1m-quota-queue-table tbody tr:hover td{background:var(--dsw-alias-bg-layer-3)}
-.l1m-quota-wl-name{font-size:11.5px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.l1m-quota-wl-name{font-size:11.5px;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .l1m-quota-sub{font-size:10px}
 .l1m-quota-gpu{font-weight:600;font-variant-numeric:tabular-nums}
 .l1m-quota-res{white-space:nowrap}
-.l1m-quota-reason{display:flex;align-items:center;gap:6px;min-width:0;max-width:360px}
+.l1m-quota-reason{display:flex;align-items:center;gap:6px;min-width:0;max-width:260px}
 .l1m-quota-reason .l1m-badge{flex:0 0 auto}
 .l1m-quota-msg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--dsw-alias-label-secondary)}
 .l1m-quota-time{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
@@ -1599,7 +1601,7 @@ window.__ModuleLoader__.load({
             h('th', null, t('colWorkload')),
             h('th', null, t('colRequest')),
             h('th', null, hasStatus ? t('colNodeOrReason') : phase === 'pending' ? t('colReason') : t('colNodes')),
-            h('th', null, t('colTime')),
+            h('th', null, t('colDuration')),
             h('th', null, t('colSubmitter')))),
           h('tbody', null,
             items.map((workload, index) => {
@@ -1627,7 +1629,7 @@ window.__ModuleLoader__.load({
                   ].filter(Boolean).join(' · '),
                 },
                 h('span', { className: 'l1m-quota-gpu' }, `${fmtInt(workload.totalGpu)} ${t('unitCard')}`),
-                h('span', { className: 'l1m-muted' }, ` · ${t('quotaReplicas', { n: fmtInt(workload.replicas) })}`)),
+                h('span', { className: 'l1m-muted' }, `（${t('quotaReplicas', { n: fmtInt(workload.replicas) })}）`)),
                 pending
                   ? h('td', null,
                     h('div', { className: 'l1m-quota-reason' },
@@ -1639,7 +1641,7 @@ window.__ModuleLoader__.load({
                     (workload.nodes || []).slice(0, 2).map((id) => shortNodeName(id)).join(', ') || '—',
                     (workload.nodes || []).length > 2 ? ` +${workload.nodes.length - 2}` : ''),
                 h('td', { className: 'l1m-quota-time', title: fmtDate(workload.since) },
-                  pending ? ageSince(workload.since, workload.waitTime, t) : fmtDate(workload.since)),
+                  pending ? ageSince(workload.since, workload.waitTime, t) : ageSince(workload.since, null, t)),
                 h('td', null, workload.submitter || '—'))
             }))))
     }
