@@ -115,7 +115,7 @@ campus-auth login --app cluster    # 首次或登录失效时扫码
 ## 安装
 
 ```sh
-dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.23
+dsh plugin --profile web install github:dengnianchen/dsh-l1-monitor#v0.1.0-alpha.24
 ```
 
 或在 Web GUI 的 Plugins 页添加。**首次安装**（新包名）需要重启宿主；同包名升级通常热生效。
@@ -168,6 +168,7 @@ node bin/collect.mjs --json            # 手工跑一次后台采集
 
 ## 版本
 
+- `0.1.0-alpha.24`：修复上游 `waitTime=null` 被转成 `0` 导致排队任务一直显示「0秒」的问题：快照保留 null，客户端回退按 `since` 计算等待时长。
 - `0.1.0-alpha.23`：全局 GPU 俯视图新增节点排序，默认按剩余卡数降序，可切换为节点名升序。
 - `0.1.0-alpha.22`：侧栏配额组悬停浮层显示当前队列（两行：任务名 + 申请卡数 / 创建人 + 状态图标与运行/等待时长），移除配额组卡片原有的原生 title tooltip。
 - `0.1.0-alpha.21`：配额组展开表「时间」列改为「运行/等待时长」（运行中按启动时间换算，排队中显示等待时长，悬停看启动时间）；资源列改为 `N 卡（M 副本）` 形式。
