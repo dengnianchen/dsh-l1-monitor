@@ -1,6 +1,6 @@
 # @dyapple/dsh-l1-monitor — H 集群 L1 资源池实时监控主面板。
 #
-# Host 半边复用本机共享 campus-auth 模块（专用 Chrome profile + CDP 页面上下文）
+# Host 半边通过本机 headless-chrome-server 客户端访问后台浏览器服务
 # 读取 portalx GPU 看板接口，并暴露同源只读快照 /dsh-l1-monitor/state；
 # Client 半边在左侧栏注册「L1 调度观测」入口与主面板。
 #
@@ -12,8 +12,8 @@
 #       refreshMs: 10000      # 2000–120000，默认 10000
 #       timeoutMs: 25000      # 2000–60000，默认 25000
 #       baseUrl: https://portalx.pjlab.org.cn/computility/gpu-dashboard
-#       app: cluster          # campus-auth 配置里的 app 名
-#       campusAuthModule: ~/.local/lib/campus-auth/index.mjs
+#       app: cluster          # headless-chrome-server 配置里的 app 名
+#       chromeServerModule: ~/.local/lib/headless-chrome-server/client.mjs
 #       dataDir: ~/.dsh/l1-monitor   # 本地镜像目录（默认 <DSH_HOME>/l1-monitor）
 #       watchdogMs: 150000     # 60000–600000，兜底采集阈值
 #       historyRetentionDays: 14

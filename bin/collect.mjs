@@ -3,10 +3,11 @@
  * One-shot collector for dsh-l1-monitor — the entry system cron calls.
  *
  *   node bin/collect.mjs [--quiet] [--json]
- *   node bin/collect.mjs --data-dir <dir> --campus-auth-module <path> --app cluster
+ *   node bin/collect.mjs --data-dir <dir> --chrome-server-module <path> --app cluster
  *
- * Fetches the portalx L1 dashboard through the machine-local `campus-auth`
- * module and writes the local mirror under <dataDir> (default
+ * Fetches the portalx L1 dashboard through the machine-local
+ * `headless-chrome-server` client (background browser service) and writes the
+ * local mirror under <dataDir> (default
  * <DSH_HOME>/l1-monitor):
  *
  *   snapshot.json   last successful full snapshot (read by the plugin Host)
@@ -39,7 +40,7 @@ function parseArgs(argv) {
 const args = parseArgs(process.argv.slice(2))
 const collector = createCollector({
   dataDir: args['data-dir'],
-  campusAuthModule: args['campus-auth-module'],
+  chromeServerModule: args['chrome-server-module'],
   app: args.app,
   baseUrl: args['base-url'],
   timeoutMs: args['timeout-ms'],
