@@ -70,6 +70,9 @@ window.__ModuleLoader__.load({
       viewList: '列表',
       searchNodes: '搜索节点 / 工作负载 / 配额组',
       filterAll: '全部节点',
+      sortNodes: '节点排序',
+      sortFree: '剩余卡数（降序）',
+      sortName: '节点名（升序）',
       filterFree4: 'Ready · 剩余至少 4 卡',
       filterFree8: 'Ready · 剩余至少 8 卡',
       filterReady: 'Ready',
@@ -268,6 +271,9 @@ window.__ModuleLoader__.load({
       viewList: 'List',
       searchNodes: 'Search nodes / workloads / quota groups',
       filterAll: 'All nodes',
+      sortNodes: 'Sort nodes',
+      sortFree: 'Free GPUs (desc)',
+      sortName: 'Node name (asc)',
       filterFree4: 'Ready · at least 4 free',
       filterFree8: 'Ready · at least 8 free',
       filterReady: 'Ready',
@@ -1430,6 +1436,7 @@ window.__ModuleLoader__.load({
       const [search, setSearch] = useState('')
       const [filter, setFilter] = useState('all')
       const [quota, setQuota] = useState('')
+      const [sort, setSort] = useState('free')
       const [limit, setLimit] = useState(160)
       const [selectedId, setSelectedId] = useState(null)
       const [detailRetry, setDetailRetry] = useState(0)
@@ -1450,15 +1457,18 @@ window.__ModuleLoader__.load({
 
       const filtered = useMemo(() => {
         const needle = search.trim().toLowerCase()
-        return nodes.filter((node) => {
+        const matched = nodes.filter((node) => {
           if (!nodeMatchesFilter(node, filter)) return false
           if (needle === '') return true
           const hay = `${node.id} ${node.name} ${(node.quotas || []).join(' ')} ${node.searchText || ''}`.toLowerCase()
           return hay.includes(needle)
         })
-      }, [nodes, search, filter])
+        const byName = (left, right) => String(left.name || left.id).localeCompare(String(right.name || right.id), 'en', { numeric: true, sensitivity: 'base' })
+        if (sort === 'name') return matched.slice().sort(byName)
+        return matched.slice().sort((left, right) => (Number(right.free) || 0) - (Number(left.free) || 0) || byName(left, right))
+      }, [nodes, search, filter, sort])
 
-      useEffect(() => { setLimit(160) }, [search, filter])
+      useEffect(() => { setLimit(160) }, [search, filter, sort])
 
       const selectedNode = selectedId === null ? null : nodes.find((node) => node.id === selectedId) || null
       const detailState = useNodeDetail(selectedNode?.id || null, `${snapshot.fetchedAt}:${detailRetry}`)
@@ -1559,7 +1569,18 @@ window.__ModuleLoader__.load({
               onChange: (event) => setQuota(event.target.value),
             },
             h('option', { value: '' }, t('quotaAll')),
-            quotaOptions.map((name) => h('option', { key: name, value: name }, name)))),
+            quotaOptions.map((name) => h('option', { key: name, value: name }, name))),
+            h('select', {
+              className: 'l1m-select',
+              'aria-label': t('sortNodes'),
+              title: t('sortNodes'),
+              value: sort,
+              onChange: (event) => setSort(event.target.value),
+            },
+            [
+              ['free', t('sortFree')],
+              ['name', t('sortName')],
+            ].map(([value, label]) => h('option', { key: value, value }, label)))),
           nodeView === 'cards'
             ? h('div', { className: 'l1m-legend' },
               h('span', null, h('i', null), t('legendUsed')),
