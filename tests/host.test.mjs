@@ -79,8 +79,8 @@ const snapshot = buildSnapshot({
       oneGpu: 4, twoGpu: 2, fourGpu: 1, eightGpu: 0,
     },
     workloads: [
-      { workload: 'pending-a', phase: 'pending', groupId: 'g1', replicas: 1, totalGpu: 4, gpuPerReplica: 4, cpu: '16', memory: '64Gi', reason: 'Unschedulable', message: 'x'.repeat(600) },
-      { workload: 'running-a', phase: 'running', groupId: 'g1', replicas: 2, totalGpu: 2, gpuPerReplica: 1, nodes: ['n1'] },
+      { workload: 'pending-a', phase: 'pending', groupId: 'g1', replicas: 1, totalGpu: 4, gpuPerReplica: 4, cpu: '16', memory: '64Gi', reason: 'Unschedulable', message: 'x'.repeat(600), waitTime: null },
+      { workload: 'running-a', phase: 'running', groupId: 'g1', replicas: 2, totalGpu: 2, gpuPerReplica: null, nodes: ['n1'] },
     ],
     waits: [{ replicas: 2, gpu: 4, p50Seconds: 10, p90Seconds: 20, averageSeconds: 15, maxSeconds: 30 }],
   },
@@ -104,6 +104,8 @@ assert.equal(snapshot.summary.runningWorkloads, 1)
 assert.equal(snapshot.summary.waitingReplicas, 1)
 assert.equal(snapshot.summary.pendingGroups, 1)
 assert.equal(snapshot.queue.workloads[0].message.length, 500)
+assert.equal(snapshot.queue.workloads[0].waitTime, null)
+assert.equal(snapshot.queue.workloads[1].gpuPerReplica, null)
 assert.equal(snapshot.queue.waits.length, 1)
 assert.equal(snapshot.queue.events.length, 1)
 assert.equal(snapshot.quotaGroups[0].budgetUsed, 25)
